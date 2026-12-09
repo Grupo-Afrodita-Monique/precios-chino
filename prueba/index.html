@@ -508,7 +508,8 @@
   function pintarBarraSuma() {
     var barra = document.getElementById('barra-suma');
     var cant = cantidadSuma();
-    if (!cant) {
+    var enSuma = !document.getElementById('v-suma').classList.contains('oculto');
+    if (!cant || enSuma) {
       barra.classList.add('oculto');
       document.body.classList.remove('con-barra');
     } else {
@@ -610,8 +611,8 @@
     if (id === 'v-home') {
       document.getElementById('res-escanear').innerHTML = '';
       document.getElementById('res-comparar').innerHTML = '';
-      pintarBarraSuma();
     }
+    pintarBarraSuma();
     window.scrollTo(0, 0);
   }
 
