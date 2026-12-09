@@ -78,6 +78,7 @@
   .tienda .v { font-size: 1.15rem; font-weight: 800; color: #e2e8f0; margin-top: 6px; word-break: break-word; }
   .tienda.mejor { border-color: #22c55e; background: #10331f; }
   .tienda.mejor .v { color: #4ade80; }
+  .tienda .v.sin { font-size: .78rem; font-weight: 700; color: #64748b; }
   .tienda .tag { font-size: .62rem; color: #4ade80; font-weight: 800; margin-top: 4px; }
   .instalar { width: 100%; padding: 12px; font-size: .85rem; background: #334155; color: #e2e8f0; margin-top: 6px; }
   .pista { font-size: .72rem; color: #64748b; text-align: center; margin-top: 10px; line-height: 1.4; }
@@ -159,6 +160,8 @@
     <h1>Comparar</h1>
   </header>
   <button class="btn-principal" id="btn-scan-comparar">📷 Escanear y comparar</button>
+  <input type="text" id="buscar-comparar" placeholder="O buscá por nombre o código" style="margin-top:12px">
+  <div id="lista-comparar" style="margin-top:12px;"></div>
   <div id="res-comparar" style="margin-top:14px;"></div>
 </section>
 
@@ -229,8 +232,12 @@
     avisar._t = setTimeout(function () { el.classList.remove('show'); }, ms || 1700);
   }
   function vibrar() { try { if (navigator.vibrate) navigator.vibrate([70]); } catch (e) {} }
+  // Un precio solo cuenta si es mayor a 1. El 0 o vacío significa "sin cargar".
+  function precioValido(v) {
+    return typeof v === 'number' && isFinite(v) && v > 1;
+  }
   function plata(n) {
-    if (n === null || n === undefined) return '—';
+    if (!precioValido(n)) return 'sin cargar';
     return '$' + Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
   }
   function escapar(s) {
@@ -318,6 +325,42 @@
   }
 
   // ---------- pantalla comparar ----------
+  function renderListaComparar(filtro) {
+    var cont = document.getElementById('lista-comparar');
+    var texto = String(filtro || '').trim().toLowerCase();
+    if (!texto) { cont.innerHTML = ''; return; }
+    var items = productos.filter(function (p) {
+      return String(p.nombre || '').toLowerCase().indexOf(texto) >= 0 || String(p.codigo || '').indexOf(texto) >= 0;
+    }).sort(function (a, b) {
+      return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' });
+    }).slice(0, 40);
+    if (!items.length) {
+      cont.innerHTML = '<div class="vacio">No encontré nada con eso</div>';
+      return;
+    }
+    var card = document.createElement('div');
+    card.className = 'card';
+    items.forEach(function (p) {
+      var fila = document.createElement('div');
+      fila.className = 'item';
+      var izq = document.createElement('div');
+      izq.innerHTML = '<div class="nombre" style="font-size:.95rem">' + escapar(p.nombre) + '</div>' +
+                      '<div class="meta">' + escapar(p.presentacion || '') + ' · ' + escapar(p.codigo) + '</div>';
+      var der = document.createElement('div');
+      der.className = 'p';
+      der.textContent = plata(p.precios.chino);
+      fila.appendChild(izq); fila.appendChild(der);
+      fila.onclick = function () {
+        document.getElementById('lista-comparar').innerHTML = '';
+        document.getElementById('buscar-comparar').value = '';
+        pintarCompararProducto(p);
+      };
+      card.appendChild(fila);
+    });
+    cont.innerHTML = '';
+    cont.appendChild(card);
+  }
+
   function pintarComparar(codigo) {
     var p = porCodigo(codigo);
     var cont = document.getElementById('res-comparar');
@@ -331,19 +374,25 @@
       };
       return;
     }
+    pintarCompararProducto(p);
+  }
+
+  function pintarCompararProducto(p) {
+    var cont = document.getElementById('res-comparar');
     // cuál es el más barato
     var mejor = null, mejorValor = null;
     TIENDAS.forEach(function (t) {
       var v = p.precios[t.id];
-      if (v !== null && v !== undefined && (mejorValor === null || v < mejorValor)) { mejorValor = v; mejor = t.id; }
+      if (precioValido(v) && (mejorValor === null || v < mejorValor)) { mejorValor = v; mejor = t.id; }
     });
 
     var celdas = TIENDAS.map(function (t) {
       var v = p.precios[t.id];
       var esMejor = (t.id === mejor && mejorValor !== null);
+      var tiene = precioValido(v);
       return '<div class="tienda' + (esMejor ? ' mejor' : '') + '">' +
         '<div class="n">' + t.nombre + '</div>' +
-        '<div class="v">' + plata(v) + '</div>' +
+        '<div class="v' + (tiene ? '' : ' sin') + '">' + plata(v) + '</div>' +
         (esMejor ? '<div class="tag">MÁS BARATO</div>' : '') +
         '</div>';
     }).join('');
@@ -457,7 +506,12 @@
     b.onclick = function () { ir(b.getAttribute('data-ir')); };
   });
   document.getElementById('btn-scan').onclick = function () { abrirScanner('escanear'); };
-  document.getElementById('btn-scan-comparar').onclick = function () { abrirScanner('comparar'); };
+  document.getElementById('btn-scan-comparar').onclick = function () {
+    document.getElementById('lista-comparar').innerHTML = '';
+    document.getElementById('buscar-comparar').value = '';
+    document.getElementById('res-comparar').innerHTML = '';
+    abrirScanner('comparar');
+  };
   document.getElementById('btn-scan-editar').onclick = function () { abrirScanner('editar'); };
   document.getElementById('btn-cerrar-scanner').onclick = cerrarScanner;
   document.getElementById('btn-nuevo').onclick = function () { abrirFormulario('', null); };
@@ -465,6 +519,10 @@
   document.getElementById('btn-cancelar').onclick = function () { mostrarListaEditar(); };
   document.getElementById('btn-borrar').onclick = borrarProducto;
   document.getElementById('buscar').oninput = function (e) { renderLista(e.target.value); };
+  document.getElementById('buscar-comparar').oninput = function (e) {
+    document.getElementById('res-comparar').innerHTML = '';
+    renderListaComparar(e.target.value);
+  };
 
   // ---------- PWA ----------
   if ('serviceWorker' in navigator) {
