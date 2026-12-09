@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="#0a1020">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,74 +14,244 @@
 <title>Precios del chino</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
+  :root {
+    --bg: #0a1020;
+    --card: #141f36;
+    --card-2: #182642;
+    --line: rgba(148,163,184,.14);
+    --txt: #e9eef8;
+    --muted: #8fa1ba;
+    --accent: #34d399;
+    --accent-2: #10b981;
+    --ink: #04150c;
+    --danger: #f87171;
+    --radius: 20px;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #0f172a; color: #e2e8f0; min-height: 100vh;
-    padding: calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(120% 60% at 50% -10%, #16294a 0%, transparent 60%),
+      radial-gradient(90% 50% at 100% 100%, #10241f 0%, transparent 55%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--txt);
+    min-height: 100vh;
+    padding: calc(18px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
   }
-  header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; min-height: 34px; }
-  header h1 { font-size: 1.15rem; margin: 0; flex: 1; }
+  body.con-barra { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+
+  h1 { font-size: 1.05rem; margin: 0; letter-spacing: -.01em; }
+
+  /* ---------- encabezados ---------- */
+  .hd { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; min-height: 40px; }
+  .hd h1 { flex: 1; }
+  .brand { display: flex; align-items: center; gap: 12px; flex: 1; }
+  .brand-mark {
+    width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+    font-size: 1.25rem; background: linear-gradient(160deg, #1f3355, #14203a);
+    border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.28);
+  }
+  .brand-txt h1 { font-size: 1.15rem; }
+  .brand-sub { margin: 2px 0 0; font-size: .76rem; color: var(--muted); font-weight: 500; }
+
+  /* ---------- botones ---------- */
+  button {
+    font-family: inherit; border: none; font-weight: 700; cursor: pointer;
+    transition: transform .12s ease, filter .18s ease, background .18s ease, box-shadow .18s ease;
+    color: inherit; background: none;
+  }
+  button:active { transform: scale(.975); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
   .volver {
-    background: #1e293b; color: #cbd5e1; border: none; border-radius: 10px;
-    padding: 8px 12px; font-size: .85rem; font-weight: 700; cursor: pointer;
+    width: 40px; height: 40px; border-radius: 13px; font-size: 1.1rem; line-height: 1;
+    background: var(--card); color: #cbd7e8; border: 1px solid var(--line);
+    display: grid; place-items: center; padding: 0;
   }
-  button { font-family: inherit; border: none; border-radius: 14px; font-weight: 700; cursor: pointer; }
+  .volver:active { background: var(--card-2); }
+
+  .btn {
+    width: 100%; border-radius: 16px; padding: 17px 18px; font-size: 1rem;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    letter-spacing: -.01em;
+  }
+  .btn-principal {
+    background: linear-gradient(160deg, var(--accent), var(--accent-2));
+    color: var(--ink); box-shadow: 0 10px 26px rgba(16,185,129,.26), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .btn-principal:active { box-shadow: 0 4px 14px rgba(16,185,129,.22); }
+  .btn-ok { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: var(--ink); box-shadow: 0 8px 20px rgba(16,185,129,.2); }
+  .btn-sec { background: var(--card); color: #dbe6f5; border: 1px solid var(--line); }
+  .btn-sec:active { background: var(--card-2); }
+  .btn-peligro { background: rgba(248,113,113,.12); color: #fca5a5; border: 1px solid rgba(248,113,113,.3); }
+
+  /* ---------- home ---------- */
   .home-btn {
-    width: 100%; padding: 26px 18px; margin-bottom: 14px; font-size: 1.1rem; text-align: left;
-    display: flex; align-items: center; gap: 14px; background: #1e293b; color: #f1f5f9;
-    border: 1px solid #2b3a52;
+    width: 100%; padding: 18px; margin-bottom: 12px; text-align: left;
+    display: flex; align-items: center; gap: 14px;
+    background: var(--card); color: var(--txt);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: 0 8px 22px rgba(3,7,18,.28);
   }
-  .home-btn:active { background: #273449; }
-  .home-btn .ico { font-size: 1.7rem; }
-  .home-btn .txt { display: flex; flex-direction: column; gap: 3px; }
-  .home-btn .txt small { font-weight: 500; color: #94a3b8; font-size: .78rem; }
-  .home-btn.verde { background: #22c55e; color: #06240f; border-color: #22c55e; }
-  .home-btn.verde:active { background: #16a34a; }
-  .home-btn.verde .txt small { color: #064e2a; }
-  .btn-principal { width: 100%; padding: 18px; font-size: 1.05rem; background: #22c55e; color: #06240f; }
-  .btn-sec { width: 100%; padding: 13px; font-size: .9rem; background: #1e293b; color: #cbd5e1; margin-top: 10px; }
-  .card { background: #1e293b; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
-  .precio { font-size: 2.2rem; font-weight: 800; color: #4ade80; line-height: 1; margin: 6px 0; }
-  .nombre { font-size: 1.05rem; font-weight: 700; }
-  .meta { font-size: .78rem; color: #94a3b8; margin-top: 4px; }
-  .codigo { font-family: ui-monospace, monospace; font-size: .8rem; color: #64748b; }
-  label { display: block; font-size: .76rem; color: #94a3b8; margin: 10px 0 4px; font-weight: 700; }
+  .home-btn:active { background: var(--card-2); transform: scale(.985); }
+  .home-btn .ico {
+    width: 46px; height: 46px; flex: none; border-radius: 15px; font-size: 1.35rem;
+    display: grid; place-items: center; background: rgba(148,163,184,.1);
+    border: 1px solid var(--line);
+  }
+  .home-btn .txt { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+  .home-btn .txt b { font-size: 1.02rem; font-weight: 750; letter-spacing: -.01em; }
+  .home-btn .txt small { font-weight: 550; color: var(--muted); font-size: .78rem; }
+  .home-btn .chev { color: #5c7392; font-size: 1.4rem; line-height: 1; font-weight: 400; }
+  .home-btn.verde {
+    background: linear-gradient(155deg, #2ee08f, #0fa36b); color: #04150c;
+    border-color: transparent; box-shadow: 0 14px 30px rgba(16,185,129,.28);
+  }
+  .home-btn.verde .ico { background: rgba(4,21,12,.16); border-color: rgba(4,21,12,.12); }
+  .home-btn.verde .txt small { color: rgba(4,21,12,.7); }
+  .home-btn.verde .chev { color: rgba(4,21,12,.55); }
+
+  .instalar {
+    width: 100%; padding: 13px; font-size: .86rem; border-radius: 14px;
+    background: rgba(148,163,184,.1); color: #cbd7e8; border: 1px solid var(--line); margin-top: 8px;
+  }
+  .pista { font-size: .74rem; color: #6d829e; text-align: center; margin-top: 14px; line-height: 1.5; }
+
+  /* ---------- tarjetas ---------- */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px; margin-bottom: 12px; box-shadow: 0 10px 26px rgba(3,7,18,.26);
+  }
+  .nombre { font-size: 1.02rem; font-weight: 750; letter-spacing: -.01em; }
+  .precio { font-size: 2.35rem; font-weight: 800; color: var(--accent); line-height: 1; margin: 10px 0 6px; letter-spacing: -.03em; }
+  .meta { font-size: .79rem; color: var(--muted); margin-top: 4px; }
+  .codigo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .76rem; color: #64748b; margin-top: 8px; }
+  .mt { margin-top: 14px; }
+  .hint { font-size: .76rem; color: #6d829e; text-align: center; margin-top: 16px; line-height: 1.5; }
+
+  /* ---------- escanear: fila de suma ---------- */
+  .scan-suma {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line);
+  }
+  .pill {
+    font-size: .76rem; font-weight: 700; color: #a7f3d0;
+    background: rgba(52,211,153,.12); border: 1px solid rgba(52,211,153,.25);
+    padding: 7px 12px; border-radius: 999px;
+  }
+  .pill.gris { color: var(--muted); background: rgba(148,163,184,.1); border-color: var(--line); }
+  .link-btn {
+    font-size: .78rem; font-weight: 700; color: #93a9c4; padding: 8px 10px; border-radius: 10px;
+    background: rgba(148,163,184,.1);
+  }
+
+  /* ---------- suma ---------- */
+  .total-card {
+    background: linear-gradient(160deg, #16352a, #0f2b21);
+    border: 1px solid rgba(52,211,153,.22);
+    border-radius: 24px; padding: 22px; margin-bottom: 16px;
+    box-shadow: 0 16px 36px rgba(3,7,18,.34);
+  }
+  .tc-label { font-size: .74rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #6ee7b7; }
+  .tc-valor { font-size: 2.9rem; font-weight: 800; color: #ecfdf5; line-height: 1.05; margin: 8px 0 4px; letter-spacing: -.035em; }
+  .tc-meta { font-size: .8rem; color: #86c9ae; font-weight: 600; }
+
+  .row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .row:first-child { padding-top: 2px; }
+  .row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .row-main { flex: 1; min-width: 0; }
+  .row-main .nombre { font-size: .95rem; }
+  .row-main .meta { font-size: .74rem; }
+  .row-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .row-sub { font-size: .88rem; font-weight: 800; color: var(--accent); white-space: nowrap; }
+  .stepper {
+    display: flex; align-items: center; gap: 2px;
+    background: rgba(148,163,184,.1); border: 1px solid var(--line);
+    border-radius: 12px; padding: 3px;
+  }
+  .st-btn { width: 32px; height: 32px; border-radius: 9px; font-size: 1.05rem; line-height: 1; color: #dbe6f5; display: grid; place-items: center; padding: 0; }
+  .st-btn:active { background: rgba(148,163,184,.18); }
+  .st-cant { min-width: 26px; text-align: center; font-size: .88rem; font-weight: 800; }
+  .vacio { text-align: center; color: #64748b; font-size: .9rem; padding: 30px 0; }
+
+  /* ---------- formulario ---------- */
+  label { display: block; font-size: .74rem; color: var(--muted); margin: 14px 0 6px; font-weight: 750; letter-spacing: .02em; text-transform: uppercase; }
   input[type=text], input[type=number] {
-    width: 100%; padding: 13px; border-radius: 12px; border: 1px solid #334155;
-    background: #16223a; color: #f1f5f9; font-size: 1rem;
+    width: 100%; padding: 14px 15px; border-radius: 14px; border: 1px solid var(--line);
+    background: #101b2f; color: var(--txt); font-size: 1rem; font-weight: 600;
+    transition: border-color .18s ease, box-shadow .18s ease;
   }
-  input[readonly] { color: #94a3b8; background: #131d31; }
-  .fila { display: flex; gap: 10px; margin-top: 14px; }
-  .fila button { flex: 1; padding: 13px; font-size: .9rem; background: #334155; color: #e2e8f0; }
-  .ok { background: #22c55e !important; color: #06240f !important; }
-  .peligro { background: #7f1d1d !important; color: #fecaca !important; }
-  .item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #273449; gap: 10px; }
-  .item:last-child { border-bottom: none; }
-  .item .p { font-weight: 800; color: #4ade80; white-space: nowrap; font-size: .9rem; }
-  .vacio { text-align: center; color: #64748b; font-size: .9rem; padding: 26px 0; }
+  input::placeholder { color: #55677f; font-weight: 500; }
+  input:focus { outline: none; border-color: rgba(52,211,153,.55); box-shadow: 0 0 0 4px rgba(52,211,153,.12); }
+  input[readonly] { color: var(--muted); background: #0d1728; }
+  .fila { display: flex; gap: 10px; margin-top: 16px; }
+  .fila .btn { flex: 1; padding: 15px 12px; font-size: .92rem; }
+  .borrar-linea { width: 100%; padding: 13px; font-size: .84rem; margin-top: 12px; border-radius: 14px; }
+
+  /* ---------- comparar ---------- */
+  .comparativa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 16px; }
+  .tienda {
+    background: #101b2f; border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px 8px; text-align: center;
+  }
+  .tienda .n { font-size: .68rem; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+  .tienda .v { font-size: 1.08rem; font-weight: 800; color: var(--txt); margin-top: 8px; word-break: break-word; letter-spacing: -.02em; }
+  .tienda.mejor { border-color: rgba(52,211,153,.55); background: linear-gradient(160deg, #14372a, #102a21); box-shadow: 0 8px 20px rgba(16,185,129,.16); }
+  .tienda.mejor .v { color: var(--accent); }
+  .tienda .v.sin { font-size: .74rem; font-weight: 700; color: #5b6e87; }
+  .tienda .tag { font-size: .58rem; color: #6ee7b7; font-weight: 800; margin-top: 6px; letter-spacing: .04em; }
+
+  /* ---------- lista ---------- */
+  .item { display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--line); gap: 10px; }
+  .item:first-child { padding-top: 2px; }
+  .item:last-child { border-bottom: none; padding-bottom: 2px; }
+  .item .p { font-weight: 800; color: var(--accent); white-space: nowrap; font-size: .9rem; }
+
+  /* ---------- barra de total ---------- */
+  .barra-suma {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(10,16,32,.9); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .bs-main {
+    flex: 1; display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    border-radius: 18px; background: linear-gradient(155deg, #2ee08f, #0fa36b); color: #04150c;
+    box-shadow: 0 10px 24px rgba(16,185,129,.28);
+  }
+  .bs-ico { font-size: 1.15rem; }
+  .bs-txt { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+  .bs-label { font-size: .7rem; font-weight: 700; opacity: .72; }
+  .bs-total { font-size: 1.12rem; font-weight: 800; letter-spacing: -.02em; }
+  .bs-main .chev { font-size: 1.3rem; opacity: .55; font-weight: 400; }
+  .bs-trash {
+    width: 52px; height: 52px; border-radius: 18px; font-size: 1.1rem;
+    background: rgba(248,113,113,.12); border: 1px solid rgba(248,113,113,.26); color: #fca5a5;
+    display: grid; place-items: center; flex: none;
+  }
+
+  /* ---------- aviso y escáner ---------- */
   .oculto { display: none !important; }
   .aviso {
-    position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 16px; right: 16px;
-    background: #4ade80; color: #06240f; padding: 12px; border-radius: 12px; text-align: center;
-    font-weight: 700; z-index: 300; transform: translateY(-160%); transition: transform .25s;
+    position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 18px; right: 18px;
+    background: linear-gradient(155deg, #2ee08f, #0fa36b); color: #04150c; padding: 13px 16px;
+    border-radius: 14px; text-align: center; font-weight: 750; font-size: .9rem;
+    z-index: 300; transform: translateY(-180%); transition: transform .26s cubic-bezier(.2,.8,.3,1);
+    box-shadow: 0 14px 30px rgba(0,0,0,.35);
   }
   .aviso.show { transform: translateY(0); }
   #scanner-wrap { display: none; position: fixed; inset: 0; background: #000; z-index: 100; }
   #reader { width: 100%; height: 100%; }
-  #scanner-bar { position: fixed; bottom: 0; left: 0; right: 0; padding: 14px; background: rgba(15,23,42,.94); display: flex; gap: 10px; z-index: 101; }
-  #scanner-bar button { flex: 1; padding: 14px; background: #334155; color: #f1f5f9; font-size: .9rem; }
-  .comparativa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
-  .tienda { background: #16223a; border: 1px solid #2b3a52; border-radius: 14px; padding: 12px 8px; text-align: center; }
-  .tienda .n { font-size: .72rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
-  .tienda .v { font-size: 1.15rem; font-weight: 800; color: #e2e8f0; margin-top: 6px; word-break: break-word; }
-  .tienda.mejor { border-color: #22c55e; background: #10331f; }
-  .tienda.mejor .v { color: #4ade80; }
-  .tienda .v.sin { font-size: .78rem; font-weight: 700; color: #64748b; }
-  .tienda .tag { font-size: .62rem; color: #4ade80; font-weight: 800; margin-top: 4px; }
-  .instalar { width: 100%; padding: 12px; font-size: .85rem; background: #334155; color: #e2e8f0; margin-top: 6px; }
-  .pista { font-size: .72rem; color: #64748b; text-align: center; margin-top: 10px; line-height: 1.4; }
+  #scanner-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; padding: 16px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    background: rgba(10,16,32,.94); display: flex; gap: 10px; z-index: 101;
+  }
+  #scanner-bar button { flex: 1; padding: 15px; border-radius: 16px; background: rgba(148,163,184,.14); color: #e9eef8; font-size: .92rem; border: 1px solid var(--line); }
 </style>
 </head>
 <body>
@@ -90,46 +260,101 @@
 
 <!-- ============ HOME ============ -->
 <section id="v-home">
-  <header><h1>Precios del chino</h1></header>
+  <header class="hd">
+    <div class="brand">
+      <div class="brand-mark">🧾</div>
+      <div class="brand-txt">
+        <h1>Precios del chino</h1>
+        <p class="brand-sub">Escaneá, sumá y compará</p>
+      </div>
+    </div>
+  </header>
+
   <button class="home-btn verde" data-ir="v-escanear">
     <span class="ico">📷</span>
-    <span class="txt">Escanear<small>Consultar el precio de un producto</small></span>
+    <span class="txt"><b>Escanear</b><small>Consultar precio y sumar a la lista</small></span>
+    <span class="chev">›</span>
   </button>
-  <button class="home-btn" data-ir="v-editar">
-    <span class="ico">✏️</span>
-    <span class="txt">Editar<small>Modificar datos ya cargados</small></span>
+
+  <button class="home-btn" data-ir="v-suma">
+    <span class="ico">🧾</span>
+    <span class="txt"><b>Suma</b><small id="home-suma-sub">Todavía no sumaste nada</small></span>
+    <span class="chev">›</span>
   </button>
+
   <button class="home-btn" data-ir="v-comparar">
     <span class="ico">⚖️</span>
-    <span class="txt">Comparar<small>Chino, Mily y Chela</small></span>
+    <span class="txt"><b>Comparar</b><small>Chino, Mily y Chela</small></span>
+    <span class="chev">›</span>
   </button>
+
+  <button class="home-btn" data-ir="v-editar">
+    <span class="ico">✏️</span>
+    <span class="txt"><b>Editar</b><small>Modificar datos ya cargados</small></span>
+    <span class="chev">›</span>
+  </button>
+
   <button class="instalar oculto" id="btn-instalar">⬇️ Instalar en el teléfono</button>
   <div class="pista" id="pista-instalar"></div>
 </section>
 
 <!-- ============ ESCANEAR ============ -->
 <section id="v-escanear" class="oculto">
-  <header>
-    <button class="volver" data-ir="v-home">← Inicio</button>
+  <header class="hd">
+    <button class="volver" data-ir="v-home">←</button>
     <h1>Escanear</h1>
   </header>
-  <button class="btn-principal" id="btn-scan">📷 Escanear producto</button>
-  <div id="res-escanear" style="margin-top:14px;"></div>
+  <button class="btn btn-principal" id="btn-scan"><span>📷</span> Escanear producto</button>
+  <div id="res-escanear" class="mt"></div>
+  <div class="hint">Cada producto que escaneás se suma solo a la lista.</div>
+</section>
+
+<!-- ============ SUMA ============ -->
+<section id="v-suma" class="oculto">
+  <header class="hd">
+    <button class="volver" data-ir="v-home">←</button>
+    <h1>Suma</h1>
+  </header>
+
+  <div class="total-card">
+    <div class="tc-label">Total</div>
+    <div class="tc-valor" id="suma-total">$0</div>
+    <div class="tc-meta" id="suma-meta">0 productos</div>
+  </div>
+
+  <div id="suma-lista"></div>
+
+  <div class="fila">
+    <button class="btn btn-sec" id="btn-vaciar">Vaciar</button>
+    <button class="btn btn-ok" id="btn-seguir">Seguir escaneando</button>
+  </div>
+</section>
+
+<!-- ============ COMPARAR ============ -->
+<section id="v-comparar" class="oculto">
+  <header class="hd">
+    <button class="volver" data-ir="v-home">←</button>
+    <h1>Comparar</h1>
+  </header>
+  <button class="btn btn-principal" id="btn-scan-comparar"><span>📷</span> Escanear y comparar</button>
+  <input type="text" id="buscar-comparar" placeholder="O buscá por nombre o código" style="margin-top:12px">
+  <div id="lista-comparar" style="margin-top:12px"></div>
+  <div id="res-comparar" style="margin-top:14px"></div>
 </section>
 
 <!-- ============ EDITAR ============ -->
 <section id="v-editar" class="oculto">
-  <header>
-    <button class="volver" data-ir="v-home">← Inicio</button>
+  <header class="hd">
+    <button class="volver" data-ir="v-home">←</button>
     <h1>Editar</h1>
   </header>
   <div id="editar-lista">
     <input type="text" id="buscar" placeholder="Buscar por nombre o código">
     <div class="fila">
-      <button id="btn-nuevo">➕ Producto nuevo</button>
-      <button id="btn-scan-editar">📷 Buscar escaneando</button>
+      <button class="btn btn-sec" id="btn-nuevo">➕ Producto nuevo</button>
+      <button class="btn btn-sec" id="btn-scan-editar">📷 Escanear</button>
     </div>
-    <div id="lista-items" style="margin-top:14px;"></div>
+    <div id="lista-items" style="margin-top:14px"></div>
   </div>
   <div id="editar-form" class="card oculto">
     <div class="nombre" id="form-titulo">Nuevo producto</div>
@@ -146,24 +371,25 @@
     <label>Precio en Chela</label>
     <input type="number" id="f-chela" inputmode="decimal" placeholder="Opcional">
     <div class="fila">
-      <button class="ok" id="btn-guardar">Guardar</button>
-      <button id="btn-cancelar">Cancelar</button>
+      <button class="btn btn-sec" id="btn-cancelar">Cancelar</button>
+      <button class="btn btn-ok" id="btn-guardar">Guardar</button>
     </div>
-    <button class="peligro" id="btn-borrar" style="width:100%;padding:12px;font-size:.85rem;margin-top:10px;">Borrar producto</button>
+    <button class="btn btn-peligro borrar-linea oculto" id="btn-borrar">Borrar producto</button>
   </div>
 </section>
 
-<!-- ============ COMPARAR ============ -->
-<section id="v-comparar" class="oculto">
-  <header>
-    <button class="volver" data-ir="v-home">← Inicio</button>
-    <h1>Comparar</h1>
-  </header>
-  <button class="btn-principal" id="btn-scan-comparar">📷 Escanear y comparar</button>
-  <input type="text" id="buscar-comparar" placeholder="O buscá por nombre o código" style="margin-top:12px">
-  <div id="lista-comparar" style="margin-top:12px;"></div>
-  <div id="res-comparar" style="margin-top:14px;"></div>
-</section>
+<!-- ============ BARRA DE TOTAL ============ -->
+<div id="barra-suma" class="barra-suma oculto">
+  <button class="bs-main" id="bs-abrir">
+    <span class="bs-ico">🧾</span>
+    <span class="bs-txt">
+      <span class="bs-label" id="bs-cant">0 productos</span>
+      <span class="bs-total" id="bs-total">$0</span>
+    </span>
+    <span class="chev">›</span>
+  </button>
+  <button class="bs-trash" id="bs-vaciar" aria-label="Vaciar lista">🗑</button>
+</div>
 
 <!-- ============ ESCÁNER ============ -->
 <div id="scanner-wrap">
@@ -177,12 +403,14 @@
 
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
+  var CLAVE_SUMA = 'precios_chino_suma';
   var TIENDAS = [
     { id: 'chino', nombre: 'Chino' },
     { id: 'mily', nombre: 'Mily' },
     { id: 'chela', nombre: 'Chela' }
   ];
   var productos = [];
+  var suma = [];              // [{ codigo, cant }]
   var escaneando = false;
   var scanner = null;
   var modoScan = 'escanear';   // escanear | comparar | editar
@@ -212,6 +440,7 @@
       if (productos.length) guardarTodo();
     }
     if (!Array.isArray(productos)) productos = [];
+    cargarSuma();
   }
   function guardarTodo() {
     try { localStorage.setItem(CLAVE, JSON.stringify(productos)); return true; }
@@ -221,6 +450,128 @@
     if (v === null || v === undefined || v === '') return null;
     var n = Number(String(v).replace(',', '.'));
     return isFinite(n) ? n : null;
+  }
+
+  // ---------- suma de lo escaneado ----------
+  function cargarSuma() {
+    var crudo = null;
+    try { crudo = localStorage.getItem(CLAVE_SUMA); } catch (e) {}
+    try { suma = JSON.parse(crudo || '[]') || []; } catch (e) { suma = []; }
+    if (!Array.isArray(suma)) suma = [];
+    // limpio lo que ya no existe o no tiene precio
+    suma = suma.filter(function (i) {
+      var p = porCodigo(i.codigo);
+      return p && precioValido(p.precios.chino) && i.cant > 0;
+    });
+  }
+  function guardarSuma() {
+    try { localStorage.setItem(CLAVE_SUMA, JSON.stringify(suma)); } catch (e) {}
+  }
+  function itemSuma(codigo) {
+    for (var i = 0; i < suma.length; i++) if (String(suma[i].codigo) === String(codigo)) return suma[i];
+    return null;
+  }
+  function totalSuma() {
+    return suma.reduce(function (acc, i) {
+      var p = porCodigo(i.codigo);
+      var v = p ? p.precios.chino : null;
+      return acc + (precioValido(v) ? v * i.cant : 0);
+    }, 0);
+  }
+  function cantidadSuma() {
+    return suma.reduce(function (acc, i) { return acc + i.cant; }, 0);
+  }
+  function sumarProducto(p) {
+    if (!precioValido(p.precios.chino)) return false;
+    var it = itemSuma(p.codigo);
+    if (it) { it.cant++; } else { suma.push({ codigo: String(p.codigo), cant: 1 }); }
+    guardarSuma();
+    pintarBarraSuma();
+    return true;
+  }
+  function quitarUno(codigo) {
+    var it = itemSuma(codigo);
+    if (!it) return;
+    it.cant--;
+    if (it.cant <= 0) suma = suma.filter(function (x) { return x.codigo !== it.codigo; });
+    guardarSuma();
+    pintarBarraSuma();
+  }
+  function vaciarSuma(conAviso) {
+    if (!suma.length) return;
+    suma = [];
+    guardarSuma();
+    pintarBarraSuma();
+    pintarSuma();
+    if (conAviso) avisar('Lista vaciada');
+  }
+  function pintarBarraSuma() {
+    var barra = document.getElementById('barra-suma');
+    var cant = cantidadSuma();
+    if (!cant) {
+      barra.classList.add('oculto');
+      document.body.classList.remove('con-barra');
+    } else {
+      barra.classList.remove('oculto');
+      document.body.classList.add('con-barra');
+      document.getElementById('bs-cant').textContent = cant === 1 ? '1 producto' : cant + ' productos';
+      document.getElementById('bs-total').textContent = plata(totalSuma());
+    }
+    var sub = document.getElementById('home-suma-sub');
+    if (sub) {
+      sub.textContent = cant
+        ? (cant === 1 ? '1 producto · ' : cant + ' productos · ') + plata(totalSuma())
+        : 'Todavía no sumaste nada';
+    }
+  }
+  function pintarSuma() {
+    document.getElementById('suma-total').textContent = plata(totalSuma()) === 'sin cargar' ? '$0' : plata(totalSuma());
+    var cant = cantidadSuma();
+    document.getElementById('suma-meta').textContent = cant === 1 ? '1 producto' : cant + ' productos';
+
+    var cont = document.getElementById('suma-lista');
+    if (!suma.length) {
+      cont.innerHTML = '<div class="card"><div class="vacio">Todavía no sumaste nada.<br>Escaneá un producto y aparece acá.</div></div>';
+      return;
+    }
+    var card = document.createElement('div');
+    card.className = 'card';
+    suma.forEach(function (i) {
+      var p = porCodigo(i.codigo);
+      if (!p) return;
+      var fila = document.createElement('div');
+      fila.className = 'row';
+
+      var main = document.createElement('div');
+      main.className = 'row-main';
+      main.innerHTML = '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
+                       '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · ' + plata(p.precios.chino) + ' c/u</div>';
+
+      var der = document.createElement('div');
+      der.className = 'row-right';
+
+      var stepper = document.createElement('div');
+      stepper.className = 'stepper';
+      var menos = document.createElement('button');
+      menos.className = 'st-btn'; menos.textContent = '−';
+      menos.onclick = function () { quitarUno(i.codigo); pintarSuma(); };
+      var cantEl = document.createElement('span');
+      cantEl.className = 'st-cant'; cantEl.textContent = i.cant;
+      var mas = document.createElement('button');
+      mas.className = 'st-btn'; mas.textContent = '+';
+      mas.onclick = function () { sumarProducto(p); pintarSuma(); };
+      stepper.appendChild(menos); stepper.appendChild(cantEl); stepper.appendChild(mas);
+
+      var sub = document.createElement('div');
+      sub.className = 'row-sub';
+      sub.textContent = plata(p.precios.chino * i.cant);
+
+      der.appendChild(stepper); der.appendChild(sub);
+      fila.appendChild(main); fila.appendChild(der);
+      card.appendChild(fila);
+    });
+    cont.innerHTML = '';
+    cont.appendChild(card);
   }
 
   // ---------- utilidades ----------
@@ -251,11 +602,16 @@
     return null;
   }
   function ir(id) {
-    ['v-home', 'v-escanear', 'v-editar', 'v-comparar'].forEach(function (s) {
+    ['v-home', 'v-escanear', 'v-suma', 'v-editar', 'v-comparar'].forEach(function (s) {
       document.getElementById(s).classList.toggle('oculto', s !== id);
     });
     if (id === 'v-editar') { mostrarListaEditar(); }
-    if (id === 'v-home') { document.getElementById('res-escanear').innerHTML = ''; document.getElementById('res-comparar').innerHTML = ''; }
+    if (id === 'v-suma') { pintarSuma(); }
+    if (id === 'v-home') {
+      document.getElementById('res-escanear').innerHTML = '';
+      document.getElementById('res-comparar').innerHTML = '';
+      pintarBarraSuma();
+    }
     window.scrollTo(0, 0);
   }
 
@@ -310,18 +666,41 @@
     if (!p) {
       cont.innerHTML =
         '<div class="card"><div class="nombre">Producto no cargado</div>' +
-        '<div class="meta">El código ' + escapar(codigo) + ' todavía no está en la lista.</div></div>' +
-        '<button class="btn-sec" id="btn-cargar-nuevo">✏️ Cargarlo en Editar</button>';
+        '<div class="meta">El código ' + escapar(codigo) + ' todavía no está en la lista.</div>' +
+        '<div class="scan-suma"><span class="pill gris">No se suma</span></div></div>' +
+        '<button class="btn btn-sec" id="btn-cargar-nuevo">✏️ Cargarlo en Editar</button>';
       document.getElementById('btn-cargar-nuevo').onclick = function () {
         ir('v-editar'); abrirFormulario(codigo, null);
       };
       return;
     }
+
+    var sumado = sumarProducto(p);
+    var it = itemSuma(p.codigo);
+    var linea = sumado
+      ? '<div class="scan-suma"><span class="pill">Sumado · ' + (it ? it.cant : 1) + ' en la lista</span>' +
+        '<button class="link-btn" id="btn-quitar-uno">Quitar uno</button></div>'
+      : '<div class="scan-suma"><span class="pill gris">Sin precio, no se suma</span>' +
+        '<button class="link-btn" id="btn-editar-precio">Poner precio</button></div>';
+
     cont.innerHTML =
       '<div class="card"><div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
       '<div class="precio">' + plata(p.precios.chino) + '</div>' +
       '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · Chino</div>' +
-      '<div class="codigo">' + escapar(p.codigo) + '</div></div>';
+      '<div class="codigo">' + escapar(p.codigo) + '</div>' +
+      linea + '</div>';
+
+    if (sumado) {
+      vibrar();
+      document.getElementById('btn-quitar-uno').onclick = function () {
+        quitarUno(p.codigo);
+        pintarEscanear(codigo);
+      };
+    } else {
+      document.getElementById('btn-editar-precio').onclick = function () {
+        ir('v-editar'); abrirFormulario(p.codigo, p);
+      };
+    }
   }
 
   // ---------- pantalla comparar ----------
@@ -368,7 +747,7 @@
       cont.innerHTML =
         '<div class="card"><div class="nombre">Producto no cargado</div>' +
         '<div class="meta">El código ' + escapar(codigo) + ' todavía no está en la lista.</div></div>' +
-        '<button class="btn-sec" id="btn-cargar-nuevo2">✏️ Cargarlo en Editar</button>';
+        '<button class="btn btn-sec" id="btn-cargar-nuevo2">✏️ Cargarlo en Editar</button>';
       document.getElementById('btn-cargar-nuevo2').onclick = function () {
         ir('v-editar'); abrirFormulario(codigo, null);
       };
@@ -490,15 +869,26 @@
         precios: precios, foto: '', created: ahora, updated: ahora
       });
     }
-    if (guardarTodo()) { vibrar(); avisar('Guardado'); mostrarListaEditar(); }
+    if (guardarTodo()) {
+      vibrar(); avisar('Guardado');
+      pintarBarraSuma();
+      mostrarListaEditar();
+    }
   }
 
   function borrarProducto() {
     if (!editandoCodigo) return;
     var p = porCodigo(editandoCodigo);
     if (!confirm('¿Borrar ' + ((p && p.nombre) || editandoCodigo) + '?')) return;
-    productos = productos.filter(function (x) { return x.codigo !== editandoCodigo; });
-    if (guardarTodo()) { avisar('Borrado'); mostrarListaEditar(); }
+    var borrado = editandoCodigo;
+    productos = productos.filter(function (x) { return x.codigo !== borrado; });
+    suma = suma.filter(function (x) { return x.codigo !== borrado; });
+    guardarSuma();
+    if (guardarTodo()) {
+      avisar('Borrado');
+      pintarBarraSuma();
+      mostrarListaEditar();
+    }
   }
 
   // ---------- navegación ----------
@@ -523,6 +913,15 @@
     document.getElementById('res-comparar').innerHTML = '';
     renderListaComparar(e.target.value);
   };
+
+  document.getElementById('bs-abrir').onclick = function () { ir('v-suma'); };
+  document.getElementById('bs-vaciar').onclick = function () {
+    if (confirm('¿Vaciar la lista y arrancar de cero?')) vaciarSuma(true);
+  };
+  document.getElementById('btn-vaciar').onclick = function () {
+    if (confirm('¿Vaciar la lista y arrancar de cero?')) vaciarSuma(true);
+  };
+  document.getElementById('btn-seguir').onclick = function () { ir('v-escanear'); };
 
   // ---------- PWA ----------
   if ('serviceWorker' in navigator) {
@@ -549,6 +948,7 @@
   }
 
   cargar();
+  pintarBarraSuma();
   ir('v-home');
 })();
 </script>
