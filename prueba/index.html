@@ -660,7 +660,7 @@
   }
 
   // ---------- pantalla escanear ----------
-  function pintarEscanear(codigo) {
+  function pintarEscanear(codigo, sumarAuto) {
     var p = porCodigo(codigo);
     var cont = document.getElementById('res-escanear');
     if (!p) {
@@ -675,13 +675,21 @@
       return;
     }
 
-    var sumado = sumarProducto(p);
+    var tienePrecio = precioValido(p.precios.chino);
+    if (sumarAuto !== false && tienePrecio) sumarProducto(p);
+
     var it = itemSuma(p.codigo);
-    var linea = sumado
-      ? '<div class="scan-suma"><span class="pill">Sumado · ' + (it ? it.cant : 1) + ' en la lista</span>' +
-        '<button class="link-btn" id="btn-quitar-uno">Quitar uno</button></div>'
-      : '<div class="scan-suma"><span class="pill gris">Sin precio, no se suma</span>' +
-        '<button class="link-btn" id="btn-editar-precio">Poner precio</button></div>';
+    var linea;
+    if (!tienePrecio) {
+      linea = '<div class="scan-suma"><span class="pill gris">Sin precio, no se suma</span>' +
+              '<button class="link-btn" id="btn-editar-precio">Poner precio</button></div>';
+    } else if (it) {
+      linea = '<div class="scan-suma"><span class="pill">Sumado · ' + it.cant + ' en la lista</span>' +
+              '<button class="link-btn" id="btn-quitar-uno">Quitar uno</button></div>';
+    } else {
+      linea = '<div class="scan-suma"><span class="pill gris">No está en la lista</span>' +
+              '<button class="link-btn" id="btn-sumar">Sumar</button></div>';
+    }
 
     cont.innerHTML =
       '<div class="card"><div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
@@ -690,15 +698,19 @@
       '<div class="codigo">' + escapar(p.codigo) + '</div>' +
       linea + '</div>';
 
-    if (sumado) {
+    if (!tienePrecio) {
+      document.getElementById('btn-editar-precio').onclick = function () {
+        ir('v-editar'); abrirFormulario(p.codigo, p);
+      };
+    } else if (it) {
       vibrar();
       document.getElementById('btn-quitar-uno').onclick = function () {
         quitarUno(p.codigo);
-        pintarEscanear(codigo);
+        pintarEscanear(codigo, false);
       };
     } else {
-      document.getElementById('btn-editar-precio').onclick = function () {
-        ir('v-editar'); abrirFormulario(p.codigo, p);
+      document.getElementById('btn-sumar').onclick = function () {
+        if (sumarProducto(p)) { vibrar(); pintarEscanear(codigo, false); }
       };
     }
   }
