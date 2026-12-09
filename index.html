@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Precios del chino</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #0f172a; color: #e2e8f0; padding: 16px 16px 90px; min-height: 100vh;
+  }
+  h1 { font-size: 1.25rem; margin: 8px 0 4px; text-align: center; }
+  .sub { text-align: center; color: #94a3b8; font-size: .8rem; margin-bottom: 18px; }
+  button { font-family: inherit; border: none; border-radius: 14px; font-weight: 700; cursor: pointer; }
+  .btn-scan {
+    width: 100%; padding: 20px; font-size: 1.15rem; background: #22c55e; color: #06240f;
+    display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px;
+  }
+  .btn-scan:active { background: #16a34a; }
+  .row { display: flex; gap: 10px; margin-bottom: 16px; }
+  .row button { flex: 1; padding: 12px; font-size: .85rem; background: #1e293b; color: #cbd5e1; }
+  input[type=text], input[type=number] {
+    width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #334155;
+    background: #1e293b; color: #f1f5f9; font-size: 1rem; margin-bottom: 10px;
+  }
+  label { display: block; font-size: .78rem; color: #94a3b8; margin-bottom: 4px; font-weight: 600; }
+  .card { background: #1e293b; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .precio { font-size: 2.4rem; font-weight: 800; color: #4ade80; line-height: 1; margin: 6px 0; }
+  .nombre { font-size: 1.05rem; font-weight: 700; }
+  .meta { font-size: .78rem; color: #94a3b8; margin-top: 4px; }
+  .codigo { font-family: ui-monospace, monospace; font-size: .8rem; color: #64748b; }
+  #scanner-wrap { display: none; position: fixed; inset: 0; background: #000; z-index: 100; }
+  #reader { width: 100%; height: 100%; }
+  #scanner-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; padding: 14px; background: rgba(15,23,42,.92);
+    display: flex; gap: 10px; z-index: 101;
+  }
+  #scanner-bar button { flex: 1; padding: 14px; background: #334155; color: #f1f5f9; font-size: .9rem; }
+  .aviso {
+    position: fixed; top: 16px; left: 16px; right: 16px; background: #4ade80; color: #06240f;
+    padding: 12px; border-radius: 12px; text-align: center; font-weight: 700; z-index: 200;
+    transform: translateY(-120%); transition: transform .25s;
+  }
+  .aviso.show { transform: translateY(0); }
+  .oculto { display: none !important; }
+  .item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #273449; gap: 10px; }
+  .item:last-child { border-bottom: none; }
+  .item .p { font-weight: 800; color: #4ade80; white-space: nowrap; }
+  .vacio { text-align: center; color: #64748b; font-size: .9rem; padding: 30px 0; }
+  .peligro { background: #7f1d1d !important; color: #fecaca !important; }
+  .ok { background: #22c55e !important; color: #06240f !important; }
+</style>
+</head>
+<body>
+
+<div class="aviso" id="aviso"></div>
+
+<h1>Precios del chino</h1>
+<div class="sub">Escaneá, poné el nombre, la presentación y el precio</div>
+
+<button class="btn-scan" id="btn-scan">📷 Escanear producto</button>
+
+<div class="row">
+  <button id="btn-lista">📋 Ver lista</button>
+  <button id="btn-agregar">✏️ Cargar a mano</button>
+</div>
+
+<!-- Resultado del escaneo -->
+<div id="resultado" class="oculto"></div>
+
+<!-- Formulario -->
+<div id="form" class="card oculto">
+  <div class="nombre" id="form-titulo">Nuevo producto</div>
+  <div class="meta" style="margin-bottom:14px;">Completá los datos del producto</div>
+  <label>Código de barras</label>
+  <input type="text" id="f-codigo" inputmode="numeric" placeholder="Escaneá o escribí el código">
+  <label>Nombre</label>
+  <input type="text" id="f-nombre" placeholder="Ej: Aceite de girasol">
+  <label>Presentación</label>
+  <input type="text" id="f-presentacion" placeholder="Ej: 900 ml">
+  <label>Precio actual</label>
+  <input type="number" id="f-precio" inputmode="decimal" placeholder="Ej: 2500">
+  <div class="row" style="margin-top:14px;">
+    <button class="ok" id="btn-guardar">Guardar</button>
+    <button id="btn-cancelar">Cancelar</button>
+  </div>
+</div>
+
+<!-- Lista -->
+<div id="lista" class="oculto">
+  <input type="text" id="buscar" placeholder="Buscar por nombre o código">
+  <div id="lista-items"></div>
+</div>
+
+<!-- Escáner -->
+<div id="scanner-wrap">
+  <div id="reader"></div>
+  <div id="scanner-bar">
+    <button id="btn-cerrar-scanner">Cerrar</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var CLAVE = 'precios_chino_v1';
+  var productos = [];
+  var escaneando = false;
+  var scanner = null;
+
+  // ---------- almacenamiento ----------
+  function cargar() {
+    try { productos = JSON.parse(localStorage.getItem(CLAVE) || '[]'); }
+    catch (e) { productos = []; }
+    if (!Array.isArray(productos)) productos = [];
+  }
+  function guardarTodo() {
+    try { localStorage.setItem(CLAVE, JSON.stringify(productos)); return true; }
+    catch (e) { avisar('No se pudo guardar en el teléfono'); return false; }
+  }
+
+  // ---------- utilidades ----------
+  function avisar(texto, ms) {
+    var el = document.getElementById('aviso');
+    el.textContent = texto;
+    el.classList.add('show');
+    clearTimeout(avisar._t);
+    avisar._t = setTimeout(function () { el.classList.remove('show'); }, ms || 1800);
+  }
+  function vibrar() {
+    try { if (navigator.vibrate) navigator.vibrate([70]); } catch (e) {}
+  }
+  function plata(n) {
+    if (n === null || n === undefined || n === '') return 'sin precio';
+    var num = Number(n);
+    if (!isFinite(num)) return 'sin precio';
+    return '$' + num.toLocaleString('es-AR', { maximumFractionDigits: 2 });
+  }
+  function fecha(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  }
+  function porCodigo(codigo) {
+    codigo = String(codigo || '').trim();
+    for (var i = 0; i < productos.length; i++) {
+      if (String(productos[i].codigo) === codigo) return productos[i];
+    }
+    return null;
+  }
+  function mostrar(id) {
+    ['resultado', 'form', 'lista'].forEach(function (x) {
+      document.getElementById(x).classList.add('oculto');
+    });
+    if (id) document.getElementById(id).classList.remove('oculto');
+  }
+
+  // ---------- escáner ----------
+  function abrirScanner() {
+    if (escaneando) return;
+    escaneando = true;
+    document.getElementById('scanner-wrap').style.display = 'block';
+    scanner = new Html5Qrcode('reader');
+    scanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 260, height: 160 } },
+      function (texto) {
+        // lector silencioso: sin beep, solo vibración
+        vibrar();
+        cerrarScanner();
+        alLeerCodigo(texto);
+      },
+      function () { /* ignorar errores de lectura */ }
+    ).catch(function (err) {
+      escaneando = false;
+      document.getElementById('scanner-wrap').style.display = 'none';
+      avisar('No se pudo abrir la cámara: ' + (err && err.message ? err.message : err), 3000);
+    });
+  }
+
+  function cerrarScanner() {
+    document.getElementById('scanner-wrap').style.display = 'none';
+    if (scanner) {
+      scanner.stop().then(function () {
+        try { scanner.clear(); } catch (e) {}
+        scanner = null; escaneando = false;
+      }).catch(function () { scanner = null; escaneando = false; });
+    } else { escaneando = false; }
+  }
+
+  function alLeerCodigo(codigo) {
+    codigo = String(codigo || '').trim();
+    if (!codigo) return;
+    var p = porCodigo(codigo);
+    if (p) { mostrarFicha(p); }
+    else { abrirFormulario(codigo, null); }
+  }
+
+  // ---------- ficha del producto ----------
+  function mostrarFicha(p) {
+    mostrar('resultado');
+    var cont = document.getElementById('resultado');
+    cont.innerHTML = '';
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML =
+      '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
+      '<div class="precio">' + plata(p.precio) + '</div>' +
+      '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · actualizado ' + fecha(p.updated) + '</div>' +
+      '<div class="codigo">' + escapar(p.codigo) + '</div>';
+    cont.appendChild(card);
+
+    var fila = document.createElement('div');
+    fila.className = 'row';
+    var bEditar = document.createElement('button');
+    bEditar.textContent = '✏️ Actualizar precio';
+    bEditar.onclick = function () { abrirFormulario(p.codigo, p); };
+    var bOtra = document.createElement('button');
+    bOtra.textContent = '📷 Escanear otro';
+    bOtra.onclick = function () { mostrar(null); abrirScanner(); };
+    fila.appendChild(bEditar); fila.appendChild(bOtra);
+    cont.appendChild(fila);
+
+    var bBorrar = document.createElement('button');
+    bBorrar.className = 'peligro';
+    bBorrar.style.width = '100%';
+    bBorrar.style.padding = '12px';
+    bBorrar.style.fontSize = '.85rem';
+    bBorrar.textContent = 'Borrar producto';
+    bBorrar.onclick = function () {
+      if (!confirm('¿Borrar ' + (p.nombre || p.codigo) + '?')) return;
+      productos = productos.filter(function (x) { return x.codigo !== p.codigo; });
+      guardarTodo(); mostrar(null); avisar('Borrado');
+    };
+    cont.appendChild(bBorrar);
+  }
+
+  function escapar(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  // ---------- formulario ----------
+  function abrirFormulario(codigo, existente) {
+    mostrar('form');
+    document.getElementById('form-titulo').textContent = existente ? 'Actualizar producto' : 'Nuevo producto';
+    document.getElementById('f-codigo').value = codigo || '';
+    document.getElementById('f-nombre').value = existente ? (existente.nombre || '') : '';
+    document.getElementById('f-presentacion').value = existente ? (existente.presentacion || '') : '';
+    document.getElementById('f-precio').value = (existente && existente.precio !== null && existente.precio !== undefined) ? existente.precio : '';
+    setTimeout(function () {
+      (existente ? document.getElementById('f-precio') : document.getElementById('f-nombre')).focus();
+    }, 120);
+  }
+
+  function guardarFormulario() {
+    var codigo = document.getElementById('f-codigo').value.trim();
+    var nombre = document.getElementById('f-nombre').value.trim();
+    var presentacion = document.getElementById('f-presentacion').value.trim();
+    var precioTxt = document.getElementById('f-precio').value.trim();
+
+    if (!codigo) { avisar('Falta el código'); return; }
+    if (!nombre) { avisar('Falta el nombre'); return; }
+    if (precioTxt === '') { avisar('Falta el precio'); return; }
+
+    var precio = Number(precioTxt.replace(',', '.'));
+    if (!isFinite(precio)) { avisar('El precio no es válido'); return; }
+
+    var ahora = new Date().toISOString();
+    var previo = porCodigo(codigo);
+    if (previo) {
+      previo.nombre = nombre;
+      previo.presentacion = presentacion;
+      previo.precio = precio;
+      previo.updated = ahora;
+    } else {
+      productos.push({
+        codigo: codigo, nombre: nombre, presentacion: presentacion,
+        precio: precio, foto: '', created: ahora, updated: ahora
+      });
+    }
+    if (guardarTodo()) {
+      vibrar();
+      avisar('Guardado');
+      mostrarFicha(porCodigo(codigo));
+    }
+  }
+
+  // ---------- lista ----------
+  function renderLista(filtro) {
+    var cont = document.getElementById('lista-items');
+    var texto = String(filtro || '').trim().toLowerCase();
+    var items = productos.slice().sort(function (a, b) {
+      return String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' });
+    });
+    if (texto) {
+      items = items.filter(function (p) {
+        return String(p.nombre || '').toLowerCase().indexOf(texto) >= 0 ||
+               String(p.codigo || '').indexOf(texto) >= 0;
+      });
+    }
+    if (!items.length) {
+      cont.innerHTML = '<div class="vacio">' + (productos.length ? 'No encontré nada con eso' : 'Todavía no cargaste ningún producto') + '</div>';
+      return;
+    }
+    cont.innerHTML = '';
+    var card = document.createElement('div');
+    card.className = 'card';
+    items.forEach(function (p) {
+      var fila = document.createElement('div');
+      fila.className = 'item';
+      var izq = document.createElement('div');
+      izq.innerHTML = '<div class="nombre" style="font-size:.95rem">' + escapar(p.nombre) + '</div>' +
+                      '<div class="meta">' + escapar(p.presentacion || '') + ' · ' + escapar(p.codigo) + '</div>';
+      var der = document.createElement('div');
+      der.className = 'p';
+      der.textContent = plata(p.precio);
+      fila.appendChild(izq); fila.appendChild(der);
+      fila.onclick = function () { mostrarFicha(p); };
+      card.appendChild(fila);
+    });
+    cont.appendChild(card);
+  }
+
+  // ---------- eventos ----------
+  document.getElementById('btn-scan').onclick = function () { mostrar(null); abrirScanner(); };
+  document.getElementById('btn-cerrar-scanner').onclick = function () { cerrarScanner(); mostrar(null); };
+  document.getElementById('btn-lista').onclick = function () { mostrar('lista'); renderLista(''); };
+  document.getElementById('btn-agregar').onclick = function () { abrirFormulario('', null); };
+  document.getElementById('btn-guardar').onclick = guardarFormulario;
+  document.getElementById('btn-cancelar').onclick = function () { mostrar(null); };
+  document.getElementById('buscar').oninput = function (e) { renderLista(e.target.value); };
+
+  cargar();
+})();
+</script>
+</body>
+</html>
