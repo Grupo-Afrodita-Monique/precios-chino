@@ -140,6 +140,20 @@
   .mt { margin-top: 14px; }
   .hint { font-size: .74rem; color: #6d829e; text-align: center; margin-top: 14px; line-height: 1.5; }
 
+  /* ---------- fotos ---------- */
+  .foto { position: relative; border-radius: 14px; overflow: hidden; background: #fff; flex: none;
+          display: grid; place-items: center; border: 1px solid rgba(148,163,184,.18); }
+  .foto img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .foto-ph { font-size: 1rem; color: #94a3b8; display: grid; place-items: center; width: 100%; height: 100%; background: rgba(148,163,184,.12); }
+  .foto-cart { width: 46px; height: 46px; }
+  .foto-scan { width: 84px; height: 84px; }
+  .foto-comp { width: 100%; height: 156px; margin-bottom: 14px; }
+  .foto-comp .foto-ph { font-size: 1.7rem; }
+  .scan-head { display: flex; gap: 13px; align-items: center; }
+  .scan-head .scan-info { min-width: 0; flex: 1; }
+  .foto-edit { width: 40px; height: 40px; }
+  .item-con-foto { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; }
+
   /* ---------- filas del carrito ---------- */
   .cart-row { display: flex; align-items: center; gap: 11px; padding: 13px 0; border-bottom: 1px dashed rgba(148,163,184,.16); }
   .cart-row:last-child { border-bottom: none; padding-bottom: 2px; }
@@ -611,8 +625,8 @@
       fila.className = 'cart-row';
 
       var qty = document.createElement('div');
-      qty.className = 'cart-qty';
-      qty.textContent = i.cant;
+      qty.innerHTML = bloqueFoto(p, 'foto-cart');
+      qty = qty.firstChild;
 
       var main = document.createElement('div');
       main.className = 'cart-main';
@@ -644,6 +658,10 @@
     });
     cont.innerHTML = '';
     cont.appendChild(card);
+    suma.forEach(function (i) {
+      var p = porCodigo(i.codigo);
+      if (p) buscarFoto(p);
+    });
   }
 
   function pintarTicket() {
@@ -673,6 +691,17 @@
       '</div>';
     }).join('');
   }
+
+  // si una foto no carga, se prueba la url original y si tampoco, queda el dibujito
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.hasAttribute('data-foto')) return;
+    var alt = img.getAttribute('data-alt');
+    if (alt && img.getAttribute('src') !== alt) { img.setAttribute('src', alt); return; }
+    img.classList.add('oculto');
+    var ph = img.parentNode ? img.parentNode.querySelector('.foto-ph') : null;
+    if (ph) ph.classList.remove('oculto');
+  }, true);
 
   // ---------- utilidades ----------
   function avisar(texto, ms) {
@@ -708,6 +737,108 @@
     });
     var mapa = { 'v-escanear': 'dock-escanear', 'v-suma': 'dock-suma', 'v-comparar': 'dock-comparar', 'v-editar': 'dock-editar' };
     if (mapa[id]) document.getElementById(mapa[id]).classList.add('on');
+  }
+
+  // ---------- fotos de productos ----------
+  // La misma foto sirve en cualquier súper: el código de barras identifica el producto.
+  // 1) se busca en el catálogo de Coto por nombre, 2) si no hay, Open Food Facts por código.
+  var CLAVE_FOTOS = 'precios_chino_fotos';
+  var CLAVE_FOTOS_V = 'precios_chino_fotos_v';
+  var FOTOS_VERSION = 'v1';
+  var COTO_KEY = 'key_r6xzz4IAoTWcipni';
+  var fotos = {};
+  var fotosEnCurso = {};
+
+  function cargarFotos() {
+    var v = null;
+    try { v = localStorage.getItem(CLAVE_FOTOS_V); } catch (e) {}
+    if (v !== FOTOS_VERSION) {
+      fotos = {};
+      try { localStorage.setItem(CLAVE_FOTOS_V, FOTOS_VERSION); } catch (e) {}
+      return;
+    }
+    try { fotos = JSON.parse(localStorage.getItem(CLAVE_FOTOS) || '{}') || {}; } catch (e) { fotos = {}; }
+  }
+  function guardarFotos() { try { localStorage.setItem(CLAVE_FOTOS, JSON.stringify(fotos)); } catch (e) {} }
+  function fotoDe(codigo) { return fotos[String(codigo)] || ''; }
+
+  function consultaCoto(nombre, codigo) {
+    var q = String(nombre || '').replace(/["',]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!q) return Promise.resolve('');
+    var url = 'https://ac.cnstrc.com/search/' + encodeURIComponent(q) +
+              '?key=' + COTO_KEY + '&i=products&num_results_per_page=8&c=coto';
+    return fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      var res = (d && d.response && d.response.results) || [];
+      var cod = String(codigo || '');
+      var primero = '', exacto = '';
+      res.forEach(function (r) {
+        var dat = r.data || {};
+        var img = dat.image_url || dat.product_large_image_url || dat.product_medium_image_url || '';
+        if (!img) return;
+        if (!primero) primero = img;
+        // el mismo producto tiene el mismo código de barras en cualquier súper
+        if (cod && String(dat.product_main_ean || '') === cod) exacto = img;
+      });
+      return exacto || primero;
+    }).catch(function () { return ''; });
+  }
+  function consultaOpenFoodFacts(codigo) {
+    var ean = String(codigo || '').trim();
+    if (!/^[0-9]{8,14}$/.test(ean)) return Promise.resolve('');
+    return fetch('https://world.openfoodfacts.org/api/v2/product/' + ean + '.json?fields=image_front_url')
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return (d && d.product && d.product.image_front_url) || ''; })
+      .catch(function () { return ''; });
+  }
+  function buscarFoto(p) {
+    if (!p || !p.codigo) return;
+    var cod = String(p.codigo);
+    if (Object.prototype.hasOwnProperty.call(fotos, cod) || fotosEnCurso[cod]) return;
+    fotosEnCurso[cod] = true;
+    consultaCoto(p.nombre, p.codigo).then(function (u) {
+      if (u) return u;
+      return consultaOpenFoodFacts(cod);
+    }).then(function (u) {
+      fotosEnCurso[cod] = false;
+      fotos[cod] = u || '';
+      guardarFotos();
+      pintarFotos();
+    }).catch(function () { fotosEnCurso[cod] = false; });
+  }
+  function olvidarFoto(codigo) {
+    delete fotos[String(codigo)];
+    guardarFotos();
+  }
+  function pintarFotos() {
+    var imgs = document.querySelectorAll('img[data-foto]');
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      var url = fotos[img.getAttribute('data-foto')];
+      if (!url) continue;
+      img.classList.remove('oculto');
+      img.setAttribute('data-alt', url);
+      var prox = proxear(url);
+      if (img.getAttribute('src') !== prox) img.setAttribute('src', prox);
+      var ph = img.parentNode ? img.parentNode.querySelector('.foto-ph') : null;
+      if (ph) ph.classList.add('oculto');
+    }
+  }
+  // algunas fotos de súper no cargan directo en el navegador: las paso por un proxy de imágenes
+  function proxear(u) {
+    if (!u) return '';
+    if (u.indexOf('cotodigital3') >= 0 || u.indexOf('coto.com.ar') >= 0) {
+      return 'https://images.weserv.nl/?url=' + encodeURIComponent(u.replace(/^https?:\/\//, '')) + '&w=420&output=jpg';
+    }
+    return u;
+  }
+  function bloqueFoto(p, clase) {
+    var raw = fotoDe(p.codigo);
+    var src = proxear(raw);
+    return '<div class="foto ' + (clase || '') + '">' +
+      '<div class="foto-ph' + (raw ? ' oculto' : '') + '">🛒</div>' +
+      '<img data-foto="' + escapar(p.codigo) + '" alt=""' +
+      (raw ? ' data-alt="' + escapar(raw) + '" src="' + escapar(src) + '"' : ' class="oculto"') + '>' +
+      '</div>';
   }
 
   function ir(id) {
@@ -802,11 +933,18 @@
     }
 
     cont.innerHTML =
-      '<div class="card"><div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
-      '<div class="precio">' + plata(p.precios.chino) + '</div>' +
-      '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · Chino</div>' +
-      '<div class="codigo">' + escapar(p.codigo) + '</div>' +
-      linea + '</div>';
+      '<div class="card">' +
+        '<div class="scan-head">' + bloqueFoto(p, 'foto-scan') +
+          '<div class="scan-info">' +
+            '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
+            '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · Chino</div>' +
+            '<div class="codigo">' + escapar(p.codigo) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="precio">' + plata(p.precios.chino) + '</div>' +
+        linea +
+      '</div>';
+    buscarFoto(p);
 
     if (!tienePrecio) {
       document.getElementById('btn-editar-precio').onclick = function () {
@@ -844,12 +982,15 @@
       var fila = document.createElement('div');
       fila.className = 'item';
       var izq = document.createElement('div');
-      izq.innerHTML = '<div class="nombre" style="font-size:.93rem">' + escapar(p.nombre) + '</div>' +
-                      '<div class="meta">' + escapar(p.presentacion || '') + ' · ' + escapar(p.codigo) + '</div>';
+      izq.className = 'item-con-foto';
+      izq.innerHTML = bloqueFoto(p, 'foto-edit') +
+                      '<div><div class="nombre" style="font-size:.93rem">' + escapar(p.nombre) + '</div>' +
+                      '<div class="meta">' + escapar(p.presentacion || '') + ' · ' + escapar(p.codigo) + '</div></div>';
       var der = document.createElement('div');
       der.className = 'p';
       der.textContent = plata(p.precios.chino);
       fila.appendChild(izq); fila.appendChild(der);
+      buscarFoto(p);
       fila.onclick = function () {
         document.getElementById('lista-comparar').innerHTML = '';
         document.getElementById('buscar-comparar').value = '';
@@ -905,11 +1046,13 @@
 
     cont.innerHTML =
       '<div class="card">' +
+        bloqueFoto(p, 'foto-comp') +
         '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
         '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + '</div>' +
         '<div class="codigo">' + escapar(p.codigo) + '</div>' +
         '<div class="comparativa">' + celdas + '</div>' +
       '</div>';
+    buscarFoto(p);
   }
 
   // ---------- pantalla editar ----------
@@ -939,13 +1082,16 @@
       var fila = document.createElement('div');
       fila.className = 'item';
       var izq = document.createElement('div');
-      izq.innerHTML = '<div class="nombre" style="font-size:.93rem">' + escapar(p.nombre) + '</div>' +
-                      '<div class="meta">' + escapar(p.presentacion || '') + ' · ' + escapar(p.codigo) + '</div>';
+      izq.className = 'item-con-foto';
+      izq.innerHTML = bloqueFoto(p, 'foto-edit') +
+                      '<div><div class="nombre" style="font-size:.93rem">' + escapar(p.nombre) + '</div>' +
+                      '<div class="meta">' + escapar(p.presentacion || '') + ' · ' + escapar(p.codigo) + '</div></div>';
       var der = document.createElement('div');
       der.className = 'p';
       der.textContent = plata(p.precios.chino);
       fila.appendChild(izq); fila.appendChild(der);
       fila.onclick = function () { abrirFormulario(p.codigo, p); };
+      buscarFoto(p);
       card.appendChild(fila);
     });
     cont.innerHTML = '';
@@ -998,9 +1144,11 @@
     }
     if (guardarTodo()) {
       vibrar(); avisar('Guardado');
+      olvidarFoto(codigo);              // el nombre puede haber cambiado: busco la foto de nuevo
       cargarSuma();
       refrescar();
       mostrarListaEditar();
+      buscarFoto(porCodigo(codigo));
     }
   }
 
@@ -1086,6 +1234,7 @@
   }
 
   cargar();
+  cargarFotos();
   refrescar();
   ir('v-home');
 })();
