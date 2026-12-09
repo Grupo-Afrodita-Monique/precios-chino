@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset="utf-8"><title>seed</title><body style="font-family:sans-serif;background:#0a1020;color:#fff;padding:20px">
+<p>Preparando datos de prueba...</p>
+<script>
+var ahora = new Date().toISOString();
+var productos = [
+  { codigo: '7791234567890', nombre: 'Aceite de girasol', presentacion: '900 ml', precios: { chino: 2500, mily: 2750, chela: 3100 }, foto: '', created: ahora, updated: ahora },
+  { codigo: '7791234567891', nombre: 'Yerba mate', presentacion: '1 kg', precios: { chino: 4800, mily: 5200, chela: null }, foto: '', created: ahora, updated: ahora },
+  { codigo: '7791234567892', nombre: 'Azucar', presentacion: '1 kg', precios: { chino: 1350, mily: 1420, chela: 1300 }, foto: '', created: ahora, updated: ahora }
+];
+localStorage.setItem('precios_chino_v2', JSON.stringify(productos));
+localStorage.setItem('precios_chino_suma', JSON.stringify([
+  { codigo: '7791234567890', cant: 2 },
+  { codigo: '7791234567891', cant: 1 }
+]));
+setTimeout(function(){ location.replace('./'); }, 400);
+</script>
