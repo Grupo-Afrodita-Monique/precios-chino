@@ -1,7 +1,7 @@
 /* Service worker de Precios del chino
    Estrategia: primero la red para el HTML (para tomar cambios),
    y cache como respaldo cuando no hay señal. */
-const VERSION = 'precios-v5';
+const VERSION = 'precios-v11';
 const CACHE = VERSION;
 
 const ARCHIVOS = [
@@ -10,7 +10,8 @@ const ARCHIVOS = [
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
-  './icon-512-maskable.png'
+  './icon-512-maskable.png',
+  './splash.jpg'
 ];
 
 self.addEventListener('install', (evento) => {
@@ -48,7 +49,7 @@ self.addEventListener('fetch', (evento) => {
   // HTML y archivos propios: red primero, cache si falla
   if (url.origin === self.location.origin) {
     evento.respondWith(
-      fetch(req).then((res) => {
+      fetch(req, { cache: 'no-store' }).then((res) => {
         const copia = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copia)).catch(() => {});
         return res;
