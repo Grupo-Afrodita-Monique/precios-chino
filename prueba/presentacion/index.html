@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precios del chino · Presentación</title>
+<style>
+@font-face{font-family:'Inter';src:url('fonts/inter400.ttf');font-weight:400}
+@font-face{font-family:'Inter';src:url('fonts/inter600.ttf');font-weight:600}
+@font-face{font-family:'Inter';src:url('fonts/inter800.ttf');font-weight:800}
+@font-face{font-family:'Bric';src:url('fonts/bricolage700.ttf');font-weight:700}
+@font-face{font-family:'Bric';src:url('fonts/bricolage800.ttf');font-weight:800}
+
+:root{
+  --bg:#0B0B0C;
+  --ink:#F5F1E8;
+  --dim:rgba(245,241,232,.62);
+  --line:rgba(245,241,232,.16);
+  --yellow:#FFB020;
+  --green:#2ED47A;
+  --red:#FF5252;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{overflow:hidden}
+
+#deck{position:fixed;inset:0;display:grid;place-items:center;background:#000}
+.stage{width:1080px;height:1920px;position:relative;overflow:hidden;background:var(--bg);transform-origin:center center}
+
+.slide{position:absolute;inset:0;background:var(--bg);color:var(--ink);overflow:hidden;
+  opacity:0;visibility:hidden;transition:opacity .45s ease}
+.slide.on{opacity:1;visibility:visible}
+
+.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%}
+.shade{position:absolute;inset:0}
+.grain{position:absolute;inset:0;opacity:.16;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.55'/></svg>")}
+
+.pad{position:absolute;inset:0;padding:96px 84px;display:flex;flex-direction:column}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;
+  font-size:22px;letter-spacing:.34em;text-transform:uppercase;font-weight:600;color:var(--dim)}
+.brand{display:flex;align-items:center;gap:16px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--yellow);box-shadow:0 0 0 8px rgba(255,176,32,.14)}
+
+.kicker{font-size:24px;letter-spacing:.3em;text-transform:uppercase;font-weight:600;color:var(--yellow)}
+.num{font-family:'Bric';font-weight:800;font-size:30px;color:var(--dim);letter-spacing:.06em}
+
+h1{font-family:'Bric';font-weight:800;font-size:132px;line-height:.94;letter-spacing:-.03em}
+h2{font-family:'Bric';font-weight:700;font-size:84px;line-height:1.02;letter-spacing:-.02em}
+.lede{font-size:34px;line-height:1.45;color:var(--dim);font-weight:400}
+.hair{height:1px;background:var(--line);width:100%}
+
+.footer{position:absolute;left:84px;right:84px;bottom:72px;display:flex;justify-content:space-between;
+  font-size:22px;letter-spacing:.22em;text-transform:uppercase;color:rgba(245,241,232,.45);font-weight:600}
+
+/* cover */
+.cover .pad{justify-content:flex-end;padding-bottom:190px}
+.cover h1{margin:26px 0 34px}
+.cover .lede{max-width:780px}
+
+/* slide 2 */
+.split .photo{inset:auto 0 auto 0;top:0;height:820px}
+.split .pad{justify-content:flex-end;padding-bottom:120px}
+.cardnote{position:relative;border-left:3px solid var(--yellow);padding-left:36px;margin:44px 0 0}
+.cardnote p{font-family:'Bric';font-weight:700;font-size:52px;line-height:1.16;letter-spacing:-.01em}
+
+/* barcode */
+.bars{display:flex;align-items:flex-end;gap:5px;height:150px}
+.bars i{display:block;background:var(--ink);border-radius:2px}
+.code{font-family:'Inter';font-weight:600;font-size:26px;letter-spacing:.42em;color:var(--dim);margin-top:20px}
+
+.prodcard{background:rgba(245,241,232,.055);border:1px solid var(--line);border-radius:34px;padding:52px}
+.prodcard .name{font-family:'Bric';font-weight:700;font-size:52px;letter-spacing:-.01em}
+.prodcard .meta{font-size:26px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-top:14px}
+.bigprice{font-family:'Bric';font-weight:800;font-size:96px;letter-spacing:-.03em;color:var(--yellow)}
+
+/* menu */
+.menu{display:flex;flex-direction:column;gap:26px;margin-top:18px}
+.opt{display:flex;align-items:center;gap:34px;padding:40px 44px;border-radius:30px;
+  border:1px solid var(--line);background:rgba(245,241,232,.045);cursor:pointer;
+  transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.opt:hover{transform:translateX(6px);background:rgba(255,176,32,.09);border-color:rgba(255,176,32,.45)}
+.opt .ico{width:96px;height:96px;border-radius:26px;display:grid;place-items:center;flex:0 0 auto;
+  background:rgba(255,176,32,.13);border:1px solid rgba(255,176,32,.32);font-size:44px}
+.opt .t{font-family:'Bric';font-weight:700;font-size:52px;letter-spacing:-.01em}
+.opt .s{font-size:25px;color:var(--dim);margin-top:8px}
+.opt .arrow{margin-left:auto;font-size:40px;color:var(--dim)}
+
+/* compare */
+.rows{display:flex;flex-direction:column;gap:22px;margin-top:8px}
+.row{display:flex;align-items:center;justify-content:space-between;padding:34px 40px;border-radius:26px;
+  border:1px solid var(--line);background:rgba(245,241,232,.04)}
+.row .store{font-size:34px;font-weight:600;letter-spacing:.02em}
+.row .val{font-family:'Bric';font-weight:800;font-size:60px;letter-spacing:-.02em}
+.tag{display:inline-block;margin-top:12px;font-size:19px;letter-spacing:.22em;text-transform:uppercase;font-weight:800;padding:8px 16px;border-radius:999px}
+.g{color:var(--green);border-color:rgba(46,212,122,.5)}
+.g .tag{background:rgba(46,212,122,.16);color:var(--green)}
+.y{color:var(--yellow);border-color:rgba(255,176,32,.5)}
+.y .tag{background:rgba(255,176,32,.16);color:var(--yellow)}
+.r{color:var(--red);border-color:rgba(255,82,82,.5)}
+.r .tag{background:rgba(255,82,82,.16);color:var(--red)}
+
+/* total */
+.totalline{display:flex;justify-content:space-between;font-size:32px;color:var(--dim);padding:16px 0}
+.totalline b{color:var(--ink);font-weight:600}
+.totalbig{font-family:'Bric';font-weight:800;font-size:180px;line-height:.9;letter-spacing:-.05em}
+.totalwrap{background:rgba(255,176,32,.08);border:1px solid rgba(255,176,32,.35);border-radius:40px;padding:64px;margin-top:40px}
+
+/* editar */
+.editcard{background:rgba(245,241,232,.055);border:1px solid var(--line);border-radius:34px;padding:48px}
+.editrow{display:flex;align-items:center;justify-content:space-between;padding:26px 0;border-bottom:1px solid var(--line)}
+.editrow:last-child{border-bottom:0}
+.editrow .st{font-size:28px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.editrow .pr{font-family:'Bric';font-weight:800;font-size:46px;letter-spacing:-.02em}
+.pencil{width:66px;height:66px;border-radius:18px;display:grid;place-items:center;font-size:30px;
+  background:rgba(255,176,32,.13);border:1px solid rgba(255,176,32,.32)}
+
+
+/* password */
+.dots{display:flex;gap:16px;margin-top:26px}
+.dots i{width:56px;height:56px;border-radius:14px;border:1px solid var(--line);
+  background:rgba(245,241,232,.05);display:grid;place-items:center;font-size:30px;color:var(--yellow);font-style:normal}
+.dots i.f{border-color:rgba(255,176,32,.55);background:rgba(255,176,32,.12)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px}
+.k{appearance:none;border:1px solid var(--line);background:rgba(245,241,232,.05);color:var(--ink);
+  font-family:'Bric';font-weight:700;font-size:44px;border-radius:22px;padding:26px 0;cursor:pointer;
+  transition:background .15s ease,transform .1s ease}
+.k:hover{background:rgba(255,176,32,.12)}
+.k:active{transform:scale(.97)}
+.kc{font-size:26px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.kok{color:#0B0B0C;background:var(--yellow);border-color:var(--yellow);font-size:30px;letter-spacing:.12em}
+.pwerr{display:none;margin-top:26px;font-size:26px;color:var(--red);font-weight:600}
+.pwerr.on{display:block}
+/* closing */
+.close .pad{justify-content:center;align-items:flex-start}
+.url{font-family:'Bric';font-weight:700;font-size:44px;line-height:1.25;color:var(--yellow);word-break:break-all;margin-top:30px}
+
+body.static .slide{transition:none}
+body.static *{animation:none !important}
+
+.pill{display:inline-flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:999px;
+  padding:12px 24px;font-size:21px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);font-weight:600}
+</style>
+</head>
+<body>
+<div id="deck"><div class="stage" id="stage">
+
+<!-- 1 COVER -->
+<section class="slide cover" data-i="0">
+  <img class="photo" src="foto.jpg" alt="">
+  <div class="shade" style="background:linear-gradient(180deg,rgba(11,11,12,.72) 0%,rgba(11,11,12,.25) 26%,rgba(11,11,12,.72) 56%,#0B0B0C 86%)"></div>
+  <div class="grain"></div>
+  <div class="pad">
+    <div class="topbar" style="position:absolute;top:96px;left:84px;right:84px">
+      <div class="brand"><span class="dot"></span> Precios del chino</div>
+      <div>01 / 08</div>
+    </div>
+    <div class="kicker">App de precios · sin instalar nada</div>
+    <h1>Escaneá.<br>Compará.<br>Pagá sin sorpresas.</h1>
+    <p class="lede">El precio del Chino, de Mily y de Chela en el mismo lugar. Lo que vas a pagar, antes de arrimarte a la caja.</p>
+  </div>
+  <div class="footer"><span>Presentación</span><span>Diciembre 2026</span></div>
+</section>
+
+<!-- 2 CONSULTA -->
+<section class="slide" data-i="1">
+  <div class="pad" style="justify-content:center;gap:34px">
+    <div>
+      <div class="kicker">Consulta</div>
+      <h2 style="margin-top:18px">¿Qué querés<br>hacer?</h2>
+      <p class="lede" style="margin-top:24px;max-width:800px">Elegí una opción y te llevo directo a esa parte.</p>
+    </div>
+    <div class="menu">
+      <div class="opt" data-go="2"><div class="ico"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#FFB020" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8.5h3.2L7.6 6h8.8l1.4 2.5H21v10H3z"/><circle cx="12" cy="13" r="3.4"/></svg></div><div><div class="t">Escanear</div><div class="s">Leer el código de barras y ver la foto y el precio</div></div><div class="arrow">›</div></div>
+      <div class="opt" data-go="3"><div class="ico"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#FFB020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M6 20h12M4 9h16"/><path d="M4 9l-2 5h4zM20 9l2 5h-4z"/></svg></div><div><div class="t">Comparar</div><div class="s">Quién lo tiene más barato, en verde, amarillo y rojo</div></div><div class="arrow">›</div></div>
+      <div class="opt" data-go="5"><div class="ico"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="#FFB020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/><circle cx="12" cy="15" r="1.4" fill="#FFB020" stroke="none"/></svg></div><div><div class="t">Editar</div><div class="s">Corregir o cargar a mano los precios que faltan</div></div><div class="arrow">›</div></div>
+    </div>
+  </div>
+  <div class="footer"><span>Consulta</span><span>02 / 08</span></div>
+</section>
+
+<!-- 3 ESCANEAR -->
+<section class="slide" data-i="2">
+  <div class="pad" style="justify-content:center;gap:52px">
+    <div>
+      <div class="num">01</div>
+      <h2 style="margin-top:14px">Apuntás al código<br>y listo.</h2>
+      <p class="lede" style="margin-top:28px;max-width:820px">La cámara lee el código de barras, busca la foto del producto y te muestra lo que ya tenés cargado.</p>
+    </div>
+    <div class="prodcard">
+      <div class="name">Coca-Cola 2.25 L</div>
+      <div class="meta">Retornable · 7790895000116</div>
+      <div class="bars" id="bars" style="margin-top:38px"></div>
+      <div class="code">7790895 000116</div>
+      <div class="hair" style="margin:40px 0 32px"></div>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between">
+        <div>
+          <div class="meta" style="margin:0">Precio del chino</div>
+          <div class="bigprice">$2.100</div>
+        </div>
+        <span class="pill">foto + código</span>
+      </div>
+    </div>
+  </div>
+  <div class="footer"><span>Escanear</span><span>03 / 08</span></div>
+</section>
+
+<!-- 4 COMPARAR -->
+<section class="slide" data-i="3">
+  <div class="pad" style="justify-content:center;gap:44px">
+    <div>
+      <div class="num">02</div>
+      <h2 style="margin-top:14px">Quién lo tiene<br>más barato.</h2>
+      <p class="lede" style="margin-top:26px;max-width:840px">Cada tienda se pinta según su precio. Solo entran los precios cargados: los de $0 o vacíos quedan afuera.</p>
+    </div>
+    <div class="rows">
+      <div class="row g"><div><div class="store">Chino</div><span class="tag">Más barato</span></div><div class="val">$1.800</div></div>
+      <div class="row y"><div><div class="store">Mily</div><span class="tag">Precio medio</span></div><div class="val">$1.950</div></div>
+      <div class="row r"><div><div class="store">Chela</div><span class="tag">Más caro</span></div><div class="val">$2.400</div></div>
+    </div>
+  </div>
+  <div class="footer"><span>Comparar</span><span>04 / 08</span></div>
+</section>
+
+<!-- 5 TOTAL -->
+<section class="slide" data-i="4">
+  <div class="pad" style="justify-content:center;gap:40px">
+    <div>
+      <div class="num">03</div>
+      <h2 style="margin-top:14px">El total antes<br>de la caja.</h2>
+      <p class="lede" style="margin-top:26px;max-width:840px">El carrito suma solo. Abrís el ticket, lo mostrás y sabés exactamente cuánto vas a pagar.</p>
+    </div>
+    <div class="totalwrap">
+      <div style="font-size:22px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);font-weight:600">Total del carrito · 3 productos</div>
+      <div class="totalbig" style="margin-top:22px">$6.050</div>
+      <div class="hair" style="margin:36px 0 20px"></div>
+      <div class="totalline"><span>2 × Coca-Cola 2.25 L</span><b>$4.200</b></div>
+      <div class="totalline"><span>1 × Aceite Finca Laso</span><b>$1.850</b></div>
+    </div>
+  </div>
+  <div class="footer"><span>Total</span><span>05 / 08</span></div>
+</section>
+
+<!-- 6 CONTRASEÑA -->
+<section class="slide" data-i="5">
+  <div class="pad" style="justify-content:center;gap:40px">
+    <div>
+      <div class="num">04</div>
+      <h2 style="margin-top:14px">Para editar,<br>contraseña.</h2>
+      <p class="lede" style="margin-top:26px;max-width:840px">Cambiar precios está protegido: solo entra quien maneja la lista.</p>
+    </div>
+    <div class="editcard" style="padding:56px 56px 64px">
+      <div style="font-size:22px;letter-spacing:.24em;text-transform:uppercase;color:var(--dim);font-weight:600">Contraseña</div>
+      <div class="dots" id="dots"></div>
+      <div class="keypad" id="keypad">
+        <button class="k">1</button><button class="k">2</button><button class="k">3</button>
+        <button class="k">4</button><button class="k">5</button><button class="k">6</button>
+        <button class="k">7</button><button class="k">8</button><button class="k">9</button>
+        <button class="k kc" data-k="c">Borrar</button><button class="k">0</button><button class="k kok" data-k="ok">OK</button>
+      </div>
+      <div class="pwerr" id="pwerr">Contraseña incorrecta. Probá de nuevo.</div>
+    </div>
+  </div>
+  <div class="footer"><span>Editar</span><span>06 / 08</span></div>
+</section>
+
+<!-- 7 EDITAR -->
+<section class="slide" data-i="5">
+  <div class="pad" style="justify-content:center;gap:44px">
+    <div>
+      <div class="num">04</div>
+      <h2 style="margin-top:14px">Si cambia el precio,<br>lo corregís vos.</h2>
+      <p class="lede" style="margin-top:26px;max-width:840px">Cada producto guarda el precio de las tres tiendas. Tocás el lápiz y lo actualizás en el momento.</p>
+    </div>
+    <div class="editcard">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:26px;border-bottom:1px solid var(--line)">
+        <div class="name" style="font-family:'Bric';font-weight:700;font-size:44px">Coca-Cola 2.25 L</div>
+        <div class="pencil"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#FFB020" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4.2-1 9.3-9.3-3.2-3.2L5 15.8z"/><path d="M14.3 6.5l3.2 3.2"/></svg></div>
+      </div>
+      <div class="editrow"><span class="st">Chino</span><span class="pr" style="color:var(--green)">$2.100</span></div>
+      <div class="editrow"><span class="st">Mily</span><span class="pr">$2.250</span></div>
+      <div class="editrow"><span class="st">Chela</span><span class="pr">$2.400</span></div>
+    </div>
+  </div>
+  <div class="footer"><span>Editar</span><span>07 / 08</span></div>
+</section>
+
+<!-- 7 CIERRE -->
+<section class="slide close" data-i="6">
+  <img class="photo" src="foto.jpg" alt="" style="object-position:52% 45%">
+  <div class="shade" style="background:linear-gradient(160deg,rgba(11,11,12,.93) 0%,rgba(11,11,12,.72) 48%,rgba(11,11,12,.55) 100%)"></div>
+  <div class="grain"></div>
+  <div class="pad">
+    <div class="kicker">Probalo ahora</div>
+    <h2 style="margin-top:22px">Se abre desde<br>el celular.</h2>
+    <p class="lede" style="margin-top:30px;max-width:760px">Se agrega a la pantalla de inicio como una app y funciona aunque no tengas señal.</p>
+    <div class="url">grupo-afrodita-monique.github.io/precios-chino/prueba/</div>
+    <div style="margin-top:52px" class="pill">Escanear · Comparar · Total · Editar</div>
+  </div>
+  <div class="footer"><span>Precios del chino</span><span>08 / 08</span></div>
+</section>
+
+</div></div>
+
+<script>
+(function(){
+  var host=document.getElementById('bars');
+  if(!host) return;
+  var seed=7790895000116, out='', n=74;
+  for(var i=0;i<n;i++){
+    seed=(seed*1103515245+12345)%2147483648;
+    var w=(seed%3)+1, h=70+((seed>>3)%30);
+    out+='<i style="width:'+(w*3)+'px;height:'+h+'%"></i>';
+  }
+  host.innerHTML=out;
+})();
+
+
+// password gate for Editar
+var PW='28040188', entry='';
+var dotsHost=document.getElementById('dots');
+function drawDots(){
+  var out='';
+  for(var i=0;i<8;i++){out+='<i class="'+(i<entry.length?'f':'')+'">'+(i<entry.length?'•':'')+'</i>';}
+  dotsHost.innerHTML=out;
+}
+if(dotsHost){
+  drawDots();
+  document.getElementById('keypad').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    e.stopPropagation();
+    var k=b.getAttribute('data-k');
+    if(k==='c'){ entry=entry.slice(0,-1); }
+    else if(k==='ok'){
+      if(entry===PW){ document.getElementById('pwerr').classList.remove('on'); show(6); }
+      else { document.getElementById('pwerr').classList.add('on'); entry=''; }
+    }
+    else if(entry.length<8){ entry+=b.textContent.trim(); }
+    drawDots();
+  });
+}
+
+var slides=[].slice.call(document.querySelectorAll('.slide'));
+var cur=0, params=new URLSearchParams(location.search);
+function show(i){
+  cur=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach(function(s,k){s.classList.toggle('on',k===cur)});
+}
+[].slice.call(document.querySelectorAll('[data-go]')).forEach(function(el){
+  el.addEventListener('click',function(e){e.stopPropagation();show(parseInt(el.getAttribute('data-go'),10))});
+});
+if(params.has('s')){
+  document.body.classList.add('static');
+  var st=document.getElementById('stage');
+  st.style.transform='scale('+Math.min(innerWidth/1080,innerHeight/1920)+')';
+  if(parseInt(params.get('s'),10)===5 && dotsHost){entry='••••••••';drawDots();} show(parseInt(params.get('s'),10)||0);
+}else{
+  show(0);
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'||e.key===' ') show(cur+1);
+    if(e.key==='ArrowLeft') show(cur-1);
+    if(e.key==='Home') show(0);
+  });
+  document.addEventListener('click',function(){
+    if(cur===1||cur===5) return; // menú y contraseña: no avanzan solos
+    show(cur+1>slides.length-1?0:cur+1);
+  });
+  var sx=null;
+  document.addEventListener('touchstart',function(e){sx=e.touches[0].clientX});
+  document.addEventListener('touchend',function(e){
+    if(sx===null) return; var dx=e.changedTouches[0].clientX-sx;
+    if(Math.abs(dx)>50){ show(cur+(dx<0?1:-1)); } sx=null;
+  });
+  function fit(){document.getElementById('stage').style.transform='scale('+Math.min(innerWidth/1080,innerHeight/1920)+')';}
+  addEventListener('resize',fit); fit();
+}
+</script>
+</body>
+</html>
