@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-10-v10-cargar-en-compra">
+<meta name="app-version" content="chino-2026-12-10-v11-cargar-desde-carrito">
 <script>
 (function () {
   try {
@@ -704,6 +704,9 @@
   </div>
   <div class="fila" style="margin-top:10px">
     <button class="btn-link" id="btn-seguir">📷 Seguir escaneando</button>
+    <button class="btn-link" id="btn-cargar-mano">➕ Cargar producto</button>
+  </div>
+  <div class="fila" style="margin-top:10px">
     <button class="btn-link" id="btn-vaciar">🧹 Vaciar carrito</button>
   </div>
 
@@ -822,7 +825,8 @@
 <div id="nuevo-modal">
   <div class="nuevo-box">
     <div class="nuevo-tit">Cargar producto</div>
-    <div class="nuevo-cod" id="nuevo-cod">000000</div>
+    <label>Código de barras</label>
+    <input type="text" id="nuevo-cod" inputmode="numeric" placeholder="Escaneá o escribí el código">
     <label>Nombre</label>
     <input type="text" id="nuevo-nombre" placeholder="Se completa solo si lo encuentra">
     <label>Presentación</label>
@@ -867,7 +871,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-10-v10-cargar-en-compra';
+  var VERSION = 'chino-2026-12-10-v11-cargar-desde-carrito';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1647,9 +1651,11 @@
   }
   // ---------- cargar un producto sin salir del escaneo ----------
   var nuevoCodigo = null;
-  function abrirNuevo(codigo, p) {
+  function abrirNuevo(codigo, p, manual) {
     nuevoCodigo = String(codigo || '').trim();
-    document.getElementById('nuevo-cod').textContent = nuevoCodigo;
+    var campoCod = document.getElementById('nuevo-cod');
+    campoCod.value = nuevoCodigo;
+    campoCod.readOnly = !manual;      // solo se escribe a mano cuando venís del carrito
     document.getElementById('nuevo-nombre').value = p ? (p.nombre || '') : '';
     document.getElementById('nuevo-pres').value = p ? (p.presentacion || '') : '';
     document.getElementById('nuevo-precio').value = (p && precioValido(p.precios.chino)) ? p.precios.chino : '';
@@ -1661,7 +1667,7 @@
       if (campo.value.trim()) document.getElementById('nuevo-precio').focus();
       else campo.focus();
     }, 150);
-    if (!p) autocompletarNuevo(nuevoCodigo);
+    if (!p && nuevoCodigo) autocompletarNuevo(nuevoCodigo);
   }
   function cerrarNuevo(reanudar) {
     document.getElementById('nuevo-modal').classList.remove('show');
@@ -1686,8 +1692,9 @@
     }).catch(function () {});
   }
   function guardarNuevo() {
-    var codigo = nuevoCodigo;
-    if (!codigo) return;
+    var codigo = String(document.getElementById('nuevo-cod').value || '').trim();
+    if (!codigo) { avisar('Poné el código de barras'); return; }
+    nuevoCodigo = codigo;
     var nombre = document.getElementById('nuevo-nombre').value.trim();
     var pres = document.getElementById('nuevo-pres').value.trim();
     var precio = Number(String(document.getElementById('nuevo-precio').value).replace(',', '.'));
@@ -2165,6 +2172,11 @@
     abrirScanner('comparar');
   };
   document.getElementById('btn-scan-editar').onclick = function () { abrirScanner('editar'); };
+  document.getElementById('btn-cargar-mano').onclick = function () { abrirNuevo('', null, true); };
+  document.getElementById('nuevo-cod').addEventListener('change', function (e) {
+    var c = String(e.target.value || '').trim();
+    if (c.length >= 6) autocompletarNuevo(c);
+  });
   document.getElementById('nuevo-guardar').onclick = guardarNuevo;
   document.getElementById('nuevo-cancelar').onclick = function () { cerrarNuevo(); };
   document.getElementById('nuevo-precio').addEventListener('keydown', function (e) {
