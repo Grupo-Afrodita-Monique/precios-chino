@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-10-v1-bienvenida">
+<meta name="app-version" content="chino-2026-12-10-v2-ingresar">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -348,11 +348,6 @@
   #splash .sp-txt {
     position: relative; padding: 0 26px calc(44px + env(safe-area-inset-bottom));
   }
-  .sp-marca {
-    display: flex; align-items: center; gap: 9px; margin-bottom: 15px;
-    font-size: .67rem; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #9fe8c6;
-  }
-  .sp-marca i { display: block; width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 6px rgba(52,211,153,.16); }
   .sp-hola {
     margin: 0; font-size: 22vw; line-height: .88; white-space: nowrap;
     font-weight: 900; letter-spacing: -.045em; color: #fff;
@@ -372,14 +367,33 @@
   .sp-barra i.run { animation: spBarra var(--sp-ms, 5000ms) linear forwards; }
   @keyframes spBarra { from { width: 0; } to { width: 100%; } }
   @keyframes spSube { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-  .sp-tip {
-    margin: 13px 0 0; font-size: .71rem; font-weight: 700; letter-spacing: .15em;
-    text-transform: uppercase; color: #6f86a5;
-    animation: spLatido 2.4s ease-in-out infinite;
+  .sp-accion {
+    height: 152px; margin-top: 8px;
+    display: flex; align-items: center; justify-content: center;
   }
-  @keyframes spLatido { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+  .sp-round {
+    width: 134px; height: 134px; border-radius: 50%; padding: 0; border: none;
+    display: grid; place-items: center; position: relative;
+    background: linear-gradient(158deg, #4ade9f, #0fa36b);
+    color: #04150c; font-size: 1.08rem; font-weight: 900; letter-spacing: .01em;
+    box-shadow: 0 20px 44px rgba(16,185,129,.38), inset 0 1px 0 rgba(255,255,255,.35);
+    opacity: 0; transform: scale(.55); pointer-events: none;
+    transition: opacity .4s cubic-bezier(.2,.8,.3,1), transform .55s cubic-bezier(.34,1.4,.5,1);
+  }
+  .sp-round::after {
+    content: ''; position: absolute; inset: -9px; border-radius: 50%;
+    border: 2px solid rgba(52,211,153,.55); opacity: 0;
+  }
+  #splash.listo .sp-round { opacity: 1; transform: scale(1); pointer-events: auto; }
+  #splash.listo .sp-round::after { animation: spAnillo 1.9s ease-out infinite; }
+  .sp-round:active { transform: scale(.93); }
+  @keyframes spAnillo {
+    0% { opacity: .75; transform: scale(.92); }
+    70%, 100% { opacity: 0; transform: scale(1.32); }
+  }
   @media (prefers-reduced-motion: reduce) {
-    #splash .sp-foto, .sp-hola, .sp-sub, .sp-tip { animation: none !important; }
+    #splash .sp-foto, .sp-hola, .sp-sub { animation: none !important; }
+    #splash.listo .sp-round::after { animation: none !important; }
   }
 </style>
 </head>
@@ -390,11 +404,12 @@
   <div class="sp-foto"></div>
   <div class="sp-velo"></div>
   <div class="sp-txt">
-    <div class="sp-marca"><i></i>Precios del chino</div>
     <h2 class="sp-hola">Bienvenido</h2>
     <p class="sp-sub">Escaneá, sumá y compará precios<br>en el chino, Mily y Chela.</p>
     <div class="sp-barra"><i id="sp-barra"></i></div>
-    <p class="sp-tip">Tocá para entrar</p>
+    <div class="sp-accion">
+      <button type="button" class="sp-round" id="sp-entrar">Ingresar</button>
+    </div>
   </div>
 </div>
 <script>
@@ -430,9 +445,25 @@
   window.addEventListener('resize', ajustarHola);
   window.addEventListener('orientationchange', function () { setTimeout(ajustarHola, 150); });
 
-  var reloj = setTimeout(entrar, SEGUNDOS * 1000);
-  sp.addEventListener('click', function () { clearTimeout(reloj); entrar(); });
-  sp.addEventListener('touchstart', function () { clearTimeout(reloj); entrar(); }, { passive: true });
+  // A los 5 segundos no entra solo: se habilita el boton redondo "Ingresar"
+  var boton = document.getElementById('sp-entrar');
+  var habilitado = false;
+  var reloj = setTimeout(function () {
+    habilitado = true;
+    sp.classList.add('listo');
+  }, SEGUNDOS * 1000);
+
+  function tocarBoton(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    if (!habilitado) return;
+    clearTimeout(reloj);
+    entrar();
+  }
+  if (boton) boton.addEventListener('click', tocarBoton);
+  sp.addEventListener('click', function (e) {
+    // tocar fuera del boton no entra: solo el boton Ingresar
+    if (e.target === boton || (boton && boton.contains(e.target))) return;
+  });
 })();
 </script>
 
