@@ -1,7 +1,7 @@
 /* Service worker de Precios del chino
    Estrategia: primero la red para el HTML (para tomar cambios),
    y cache como respaldo cuando no hay señal. */
-const VERSION = 'precios-v2';
+const VERSION = 'precios-v4';
 const CACHE = VERSION;
 
 const ARCHIVOS = [
