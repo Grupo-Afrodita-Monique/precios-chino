@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-10-v4-compra">
+<meta name="app-version" content="chino-2026-12-10-v5-caja">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -321,6 +321,49 @@
     background: rgba(8,13,24,.94); display: flex; gap: 10px; z-index: 101;
   }
   #scanner-bar button { flex: 1; padding: 15px; border-radius: 16px; background: rgba(148,163,184,.14); color: #e9eef8; font-size: .92rem; border: 1px solid var(--line); }
+  /* ---------- selector de modo del escáner ---------- */
+  #modo-scan {
+    display: none; position: fixed; inset: 0; z-index: 120;
+    background: rgba(4,8,16,.8); padding: 18px;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+  #modo-scan.show { display: flex; align-items: flex-end; }
+  .ms-sheet {
+    width: 100%; border-radius: 26px; padding: 20px;
+    background: linear-gradient(170deg, #16223a, #101a2c);
+    border: 1px solid var(--line); box-shadow: 0 -14px 44px rgba(0,0,0,.55);
+  }
+  .ms-tit { font-size: 1.04rem; font-weight: 820; letter-spacing: -.015em; }
+  .ms-sub { font-size: .78rem; color: var(--muted); margin: 5px 0 16px; line-height: 1.45; font-weight: 600; }
+  .ms-op {
+    display: flex; align-items: center; gap: 13px; width: 100%; text-align: left;
+    padding: 15px 16px; border-radius: 18px; margin-bottom: 10px;
+    background: rgba(148,163,184,.08); border: 1px solid var(--line);
+  }
+  .ms-op .ic { font-size: 1.35rem; flex: none; }
+  .ms-op .t { font-size: .93rem; font-weight: 820; }
+  .ms-op .s { font-size: .72rem; color: var(--muted); margin-top: 3px; font-weight: 600; line-height: 1.35; }
+  .ms-op.prim { background: linear-gradient(160deg, rgba(52,211,153,.2), rgba(16,185,129,.08)); border-color: rgba(52,211,153,.34); }
+  .ms-cerrar { width: 100%; padding: 14px; border-radius: 16px; color: var(--muted); font-size: .86rem; }
+
+  /* ---------- barra de caja (escaneo continuo) ---------- */
+  #caja-bar {
+    display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 102;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    background: rgba(8,13,24,.96); border-top: 1px solid rgba(52,211,153,.22);
+  }
+  #caja-bar.show { display: block; }
+  .cb-row { display: flex; align-items: center; gap: 12px; }
+  .cb-info { flex: 1; min-width: 0; }
+  .cb-nom { font-size: .88rem; font-weight: 800; color: #eaf0fa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cb-meta { font-size: .7rem; color: var(--muted); margin-top: 3px; font-weight: 650; }
+  .cb-total { font-size: 1.5rem; font-weight: 850; color: var(--accent); letter-spacing: -.035em; white-space: nowrap; }
+  .cb-btns { display: flex; gap: 9px; margin-top: 11px; }
+  .cb-btns button { flex: 1; padding: 13px; border-radius: 15px; font-size: .88rem; background: rgba(148,163,184,.14); color: #e9eef8; border: 1px solid var(--line); }
+  .cb-btns button.ok { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: var(--ink); border: none; }
+  .cb-flash { animation: cbFlash .55s ease; }
+  @keyframes cbFlash { from { background: rgba(52,211,153,.3); } to { background: transparent; } }
+
   /* ---------- historial de compras pagadas ---------- */
   .hist { margin-top: 24px; }
   .hist-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; }
@@ -357,6 +400,14 @@
   .hist-pres { color: #5d7391; font-size: .73rem; }
   .hist-acciones { display: flex; margin-top: 10px; }
   .hist-limpiar { display: block; margin: 14px auto 0; }
+  .fila .btn-link { flex: 1; }
+  .hist-badge {
+    font-size: .58rem; font-weight: 850; letter-spacing: .1em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 999px; display: inline-block; margin-top: 6px;
+  }
+  .hist-badge.ok { color: #6ee7b7; background: rgba(52,211,153,.14); border: 1px solid rgba(52,211,153,.26); }
+  .hist-badge.curso { color: #fcd34d; background: rgba(252,211,77,.12); border: 1px solid rgba(252,211,77,.26); }
+  .hist-acciones { gap: 8px; flex-wrap: wrap; }
 
   .pie-app { text-align: center; font-size: .64rem; color: #41536b; margin-top: 18px; letter-spacing: .04em; }
 
@@ -576,10 +627,13 @@
   </div>
 
   <div class="fila">
-    <button class="btn btn-principal" id="btn-cobrar"><span>✅</span> Pagado</button>
-    <button class="btn btn-sec" id="btn-seguir">Seguir escaneando</button>
+    <button class="btn btn-principal" id="btn-pagado"><span>✅</span> Pagado</button>
+    <button class="btn btn-sec" id="btn-encurso"><span>🕒</span> En curso</button>
   </div>
-  <button class="btn-link hist-limpiar" id="btn-vaciar">🧹 Vaciar carrito</button>
+  <div class="fila" style="margin-top:10px">
+    <button class="btn-link" id="btn-seguir">📷 Seguir escaneando</button>
+    <button class="btn-link" id="btn-vaciar">🧹 Vaciar carrito</button>
+  </div>
 
   <div class="hist">
     <div class="hist-hd">
@@ -655,17 +709,49 @@
   </button>
 </nav>
 
+<!-- ============ SELECTOR DE MODO ============ -->
+<div id="modo-scan" role="dialog" aria-label="¿Para qué escaneás?">
+  <div class="ms-sheet">
+    <div class="ms-tit">¿Para qué escaneás?</div>
+    <div class="ms-sub">Elegí una vez y el escáner trabaja en ese modo.</div>
+    <button class="ms-op prim" id="modo-compra">
+      <span class="ic">🛒</span>
+      <span><span class="t">Modo compra</span>
+      <span class="s">Caja del súper: cada producto se suma solo y ves el subtotal.</span></span>
+    </button>
+    <button class="ms-op" id="modo-precio">
+      <span class="ic">🏷️</span>
+      <span><span class="t">Ver un precio</span>
+      <span class="s">Escaneás uno y te muestra Chino, Mily y Chela. No suma nada.</span></span>
+    </button>
+    <button class="ms-cerrar" id="modo-cancelar">Cancelar</button>
+  </div>
+</div>
+
 <!-- ============ ESCÁNER ============ -->
 <div id="scanner-wrap">
   <div id="reader"></div>
   <div id="scanner-bar"><button id="btn-cerrar-scanner">Cerrar</button></div>
+  <div id="caja-bar">
+    <div class="cb-row">
+      <div class="cb-info">
+        <div class="cb-nom" id="caja-nom">Escaneá el primer producto</div>
+        <div class="cb-meta" id="caja-meta">Modo compra · se suma solo</div>
+      </div>
+      <div class="cb-total" id="caja-total">$0</div>
+    </div>
+    <div class="cb-btns">
+      <button class="ok" id="btn-caja-ver">Ver compra</button>
+      <button id="btn-caja-cerrar">Cerrar</button>
+    </div>
+  </div>
 </div>
 
 <script>
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-10-v4-compra';
+  var VERSION = 'chino-2026-12-10-v5-caja';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -681,7 +767,9 @@
   var histAbiertos = {};      // ids de compras con el detalle desplegado
   var escaneando = false;
   var scanner = null;
-  var modoScan = 'escanear';   // escanear | comparar | editar
+  var modoScan = 'compra';     // compra | precio | comparar | editar
+  var cajaUltimo = '';         // anti-duplicado del escaneo continuo
+  var cajaUltimoTs = 0;
   var editandoCodigo = null;
 
   // ---------- datos ----------
@@ -792,12 +880,16 @@
     return historial.reduce(function (a, c) { return a + (Number(c.total) || 0); }, 0);
   }
 
-  // pasa el carrito a historial y lo deja vacío
-  function cobrar() {
+  // cierra la compra: pagada o en curso
+  function cerrarCompra(estado) {
     if (!suma.length) { avisar('No hay nada para cobrar todavía'); return; }
+    var esPagado = estado !== 'en_curso';
     var total = totalSuma();
     var cant = cantidadSuma();
-    if (!confirm('¿Marcar como pagado ' + plata(total) + ' y guardar la compra?')) return;
+    var pregunta = esPagado
+      ? '¿Marcar como pagado ' + plata(total) + ' y guardar la compra?'
+      : '¿Guardar esta compra como en curso por ' + plata(total) + '?';
+    if (!confirm(pregunta)) return;
 
     var items = [];
     suma.forEach(function (i) {
@@ -817,6 +909,7 @@
     historial.unshift({
       id: 'c' + Date.now() + Math.floor(Math.random() * 1000),
       fecha: new Date().toISOString(),
+      estado: esPagado ? 'pagado' : 'en_curso',
       total: total,
       cant: cant,
       items: items
@@ -828,7 +921,39 @@
     refrescar();
     pintarHistorial();
     vibrar();
-    avisar('Pagado · ' + plata(total) + ' guardado', 2600);
+    avisar((esPagado ? 'Pagado · ' : 'En curso · ') + plata(total) + ' guardado', 2600);
+  }
+
+  // vuelve a poner una compra en curso dentro del carrito
+  function retomarCompra(id) {
+    var c = null;
+    for (var i = 0; i < historial.length; i++) if (historial[i].id === id) c = historial[i];
+    if (!c) return;
+    if (suma.length && !confirm('El carrito tiene cosas. ¿Reemplazarlo por esta compra?')) return;
+    var items = [];
+    c.items.forEach(function (it) {
+      if (porCodigo(it.codigo)) items.push({ codigo: String(it.codigo), cant: it.cant });
+    });
+    if (!items.length) { avisar('Los productos de esa compra ya no están cargados'); return; }
+    suma = items;
+    guardarSuma();
+    historial = historial.filter(function (x) { return x.id !== id; });
+    delete histAbiertos[id];
+    guardarHistorial();
+    refrescar();
+    pintarHistorial();
+    ir('v-suma');
+    avisar('Compra retomada', 2200);
+  }
+
+  function marcarPagado(id) {
+    var c = null;
+    for (var i = 0; i < historial.length; i++) if (historial[i].id === id) c = historial[i];
+    if (!c) return;
+    c.estado = 'pagado';
+    guardarHistorial();
+    pintarHistorial();
+    avisar('Marcada como pagada');
   }
 
   function borrarCompra(id) {
@@ -863,12 +988,19 @@
     if (isNaN(f.getTime())) return '';
     return f.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) + ' hs';
   }
+  function esPagada(c) { return c.estado !== 'en_curso'; }
 
   function pintarHistorial() {
     var cont = document.getElementById('hist-card');
     if (!cont) return;
+    var pagadas = historial.filter(esPagada).length;
+    var curso = historial.length - pagadas;
     var chip = document.getElementById('hist-chip');
-    if (chip) chip.textContent = historial.length === 1 ? '1 compra' : historial.length + ' compras';
+    if (chip) {
+      chip.textContent = curso
+        ? pagadas + ' pagadas · ' + curso + ' en curso'
+        : (pagadas === 1 ? '1 compra' : pagadas + ' compras');
+    }
 
     if (!historial.length) {
       cont.innerHTML =
@@ -880,10 +1012,14 @@
       return;
     }
 
+    var gastado = historial.reduce(function (a, c) {
+      return a + (esPagada(c) ? (Number(c.total) || 0) : 0);
+    }, 0);
+
     var html = '<div class="hist-resumen">' +
       '<div>' +
         '<div class="hist-rl">Gastado</div>' +
-        '<div class="hist-rv">' + plata(gastoHistorial()) + '</div>' +
+        '<div class="hist-rv">' + plata(gastado) + '</div>' +
       '</div>' +
       '<div style="text-align:right">' +
         '<div class="hist-rl">Compras</div>' +
@@ -893,11 +1029,13 @@
 
     historial.forEach(function (c) {
       var abierto = !!histAbiertos[c.id];
+      var pagada = esPagada(c);
       html += '<div class="hist-item' + (abierto ? ' abierto' : '') + '" data-id="' + escapar(c.id) + '">' +
         '<div class="hist-fila">' +
           '<div class="hist-fecha">' +
             '<div class="hist-dia">' + escapar(fechaCorta(c.fecha)) + '</div>' +
             '<div class="hist-hora">' + escapar(horaCorta(c.fecha)) + '</div>' +
+            '<span class="hist-badge ' + (pagada ? 'ok' : 'curso') + '">' + (pagada ? 'Pagado' : 'En curso') + '</span>' +
           '</div>' +
           '<div class="hist-monto">' +
             '<div class="hist-total">' + plata(c.total) + '</div>' +
@@ -916,7 +1054,9 @@
             '</div>';
           }).join('') +
           '<div class="hist-acciones">' +
-            '<button class="btn-link" data-borrar="' + escapar(c.id) + '">🗑 Borrar esta compra</button>' +
+            (pagada ? '' : '<button class="btn-link" data-retomar="' + escapar(c.id) + '">↩️ Retomar</button>') +
+            (pagada ? '' : '<button class="btn-link" data-pagado="' + escapar(c.id) + '">✅ Marcar pagado</button>') +
+            '<button class="btn-link" data-borrar="' + escapar(c.id) + '">🗑 Borrar</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -936,10 +1076,13 @@
       };
     });
     cont.querySelectorAll('[data-borrar]').forEach(function (b) {
-      b.onclick = function (e) {
-        if (e) e.stopPropagation();
-        borrarCompra(b.getAttribute('data-borrar'));
-      };
+      b.onclick = function (e) { if (e) e.stopPropagation(); borrarCompra(b.getAttribute('data-borrar')); };
+    });
+    cont.querySelectorAll('[data-retomar]').forEach(function (b) {
+      b.onclick = function (e) { if (e) e.stopPropagation(); retomarCompra(b.getAttribute('data-retomar')); };
+    });
+    cont.querySelectorAll('[data-pagado]').forEach(function (b) {
+      b.onclick = function (e) { if (e) e.stopPropagation(); marcarPagado(b.getAttribute('data-pagado')); };
     });
     var limpiar = cont.querySelector('#btn-borrar-hist');
     if (limpiar) limpiar.onclick = borrarHistorial;
@@ -1289,9 +1432,15 @@
   // ---------- escáner ----------
   function abrirScanner(modo) {
     if (escaneando) return;
-    modoScan = modo || 'escanear';
+    modoScan = modo || 'compra';
     escaneando = true;
+    cajaUltimo = ''; cajaUltimoTs = 0;
     document.getElementById('scanner-wrap').style.display = 'block';
+    var enCaja = modoScan === 'compra';
+    document.getElementById('scanner-bar').style.display = enCaja ? 'none' : 'flex';
+    var barra = document.getElementById('caja-bar');
+    barra.classList.toggle('show', enCaja);
+    if (enCaja) pintarCaja(null);
     if (typeof Html5Qrcode === 'undefined') {
       escaneando = false;
       document.getElementById('scanner-wrap').style.display = 'none';
@@ -1303,6 +1452,7 @@
       { facingMode: 'environment' },
       { fps: 10, qrbox: { width: 260, height: 160 } },
       function (texto) {
+        if (modoScan === 'compra') { cajaLeer(texto); return; }
         vibrar();                 // lector silencioso: sin beep
         cerrarScanner();
         alLeer(texto, modoScan);
@@ -1314,20 +1464,76 @@
       avisar('No se pudo abrir la cámara', 3000);
     });
   }
-  function cerrarScanner() {
+  function cerrarScanner(irACompra) {
     document.getElementById('scanner-wrap').style.display = 'none';
+    document.getElementById('caja-bar').classList.remove('show');
+    document.getElementById('scanner-bar').style.display = 'flex';
+    if (irACompra) { ir('v-suma'); }
     if (!scanner) { escaneando = false; return; }
     scanner.stop().then(function () {
       try { scanner.clear(); } catch (e) {}
       scanner = null; escaneando = false;
     }).catch(function () { scanner = null; escaneando = false; });
   }
+  // ---------- modo compra: caja del súper ----------
+  function cajaLeer(codigo) {
+    codigo = String(codigo || '').trim();
+    if (!codigo) return;
+    var ahora = Date.now();
+    // la cámara lee muchas veces por segundo el mismo código: lo ignoro un rato
+    if (codigo === cajaUltimo && (ahora - cajaUltimoTs) < 2500) return;
+    cajaUltimo = codigo; cajaUltimoTs = ahora;
+
+    var p = porCodigo(codigo);
+    if (!p) { pintarCaja(null, codigo); avisar('Código ' + codigo + ' sin cargar', 2200); return; }
+    if (!precioValido(p.precios.chino)) { pintarCaja(p, codigo, 'sin precio'); avisar('Sin precio cargado', 2000); return; }
+    sumarProducto(p);
+    vibrar();
+    pintarCaja(p);
+  }
+
+  function pintarCaja(p, codigo, motivo) {
+    var nom = document.getElementById('caja-nom');
+    if (!nom) return;
+    var total = totalSuma();
+    var cant = cantidadSuma();
+    document.getElementById('caja-total').textContent = total ? plata(total) : '$0';
+    var meta = document.getElementById('caja-meta');
+    if (p && motivo === 'sin precio') {
+      nom.textContent = p.nombre || '(sin nombre)';
+      meta.textContent = 'Sin precio cargado · no se suma';
+    } else if (!p && codigo) {
+      nom.textContent = 'Código ' + codigo;
+      meta.textContent = 'No está cargado · no se suma';
+    } else if (p) {
+      nom.textContent = p.nombre || '(sin nombre)';
+      meta.textContent = plata(p.precios.chino) + ' · ' + (cant === 1 ? '1 producto' : cant + ' productos') + ' en la compra';
+    } else {
+      nom.textContent = 'Escaneá el primer producto';
+      meta.textContent = cant
+        ? (cant === 1 ? '1 producto' : cant + ' productos') + ' en la compra'
+        : 'Modo compra · se suma solo';
+    }
+    var barra = document.getElementById('caja-bar');
+    barra.classList.remove('cb-flash');
+    void barra.offsetWidth;
+    barra.classList.add('cb-flash');
+  }
+
+  // ---------- elegir para qué se escanea ----------
+  function pedirModo() {
+    if (escaneando) return;
+    document.getElementById('modo-scan').classList.add('show');
+  }
+  function cerrarModo() { document.getElementById('modo-scan').classList.remove('show'); }
+
   function alLeer(codigo, modo) {
     codigo = String(codigo || '').trim();
     if (!codigo) return;
     if (modo === 'editar') { ir('v-editar'); abrirFormulario(codigo, porCodigo(codigo)); return; }
     if (modo === 'comparar') { pintarComparar(codigo); return; }
-    pintarEscanear(codigo);
+    ir('v-escanear');
+    pintarEscanear(codigo, false);   // ver precio: no suma al carrito
   }
 
   // ---------- pantalla escanear ----------
@@ -1651,19 +1857,28 @@
   document.querySelectorAll('[data-ir]').forEach(function (b) {
     b.onclick = function () { ir(b.getAttribute('data-ir')); };
   });
-  document.getElementById('dock-escanear').onclick = function () {
-    ir('v-escanear');
-    abrirScanner('escanear');
+  document.getElementById('dock-escanear').onclick = pedirModo;
+  document.getElementById('btn-home-scan').onclick = pedirModo;
+  document.getElementById('modo-compra').onclick = function () {
+    cerrarModo();
+    abrirScanner('compra');
   };
-  document.getElementById('btn-home-scan').onclick = function () {
+  document.getElementById('modo-precio').onclick = function () {
+    cerrarModo();
     ir('v-escanear');
-    abrirScanner('escanear');
+    abrirScanner('precio');
   };
+  document.getElementById('modo-cancelar').onclick = cerrarModo;
+  document.getElementById('modo-scan').onclick = function (e) {
+    if (e.target === this) cerrarModo();
+  };
+  document.getElementById('btn-caja-ver').onclick = function () { cerrarScanner(true); };
+  document.getElementById('btn-caja-cerrar').onclick = function () { cerrarScanner(false); };
   document.getElementById('btn-home-vaciar').onclick = function () {
     if (!suma.length) { avisar('El carrito ya está vacío'); return; }
     if (confirm('¿Vaciar el carrito y arrancar de cero?')) vaciarSuma(true);
   };
-  document.getElementById('btn-scan').onclick = function () { abrirScanner('escanear'); };
+  document.getElementById('btn-scan').onclick = pedirModo;
   document.getElementById('btn-scan-comparar').onclick = function () {
     document.getElementById('lista-comparar').innerHTML = '';
     document.getElementById('buscar-comparar').value = '';
@@ -1671,7 +1886,7 @@
     abrirScanner('comparar');
   };
   document.getElementById('btn-scan-editar').onclick = function () { abrirScanner('editar'); };
-  document.getElementById('btn-cerrar-scanner').onclick = cerrarScanner;
+  document.getElementById('btn-cerrar-scanner').onclick = function () { cerrarScanner(false); };
   document.getElementById('btn-nuevo').onclick = function () { abrirFormulario('', null); };
   document.getElementById('btn-guardar').onclick = guardarFormulario;
   document.getElementById('btn-cancelar').onclick = function () { mostrarListaEditar(); };
@@ -1684,11 +1899,9 @@
   document.getElementById('btn-vaciar').onclick = function () {
     if (confirm('¿Vaciar el carrito y arrancar de cero?')) vaciarSuma(true);
   };
-  document.getElementById('btn-cobrar').onclick = cobrar;
-  document.getElementById('btn-seguir').onclick = function () {
-    ir('v-escanear');
-    abrirScanner('escanear');
-  };
+  document.getElementById('btn-pagado').onclick = function () { cerrarCompra('pagado'); };
+  document.getElementById('btn-encurso').onclick = function () { cerrarCompra('en_curso'); };
+  document.getElementById('btn-seguir').onclick = pedirModo;
 
   // ---------- PWA ----------
   if ('serviceWorker' in navigator) {
