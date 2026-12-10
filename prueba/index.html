@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-10-v3-historial">
+<meta name="app-version" content="chino-2026-12-10-v4-compra">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -556,13 +556,13 @@
 <section id="v-suma" class="oculto">
   <header class="hd">
     <button class="volver" data-ir="v-home">←</button>
-    <h1>Total a pagar</h1>
+    <h1>Compra</h1>
   </header>
 
   <div class="ticket">
     <div class="tk-head">
       <div>
-        <div class="tk-lbl">Total</div>
+        <div class="tk-lbl">Compra</div>
         <div class="tk-num" id="suma-total">$0</div>
         <div class="meta" id="suma-meta">0 productos</div>
       </div>
@@ -575,12 +575,11 @@
     </div>
   </div>
 
-  <button class="btn btn-principal" id="btn-cobrar" style="margin-top:16px"><span>✅</span> Cobrar y guardar</button>
-
   <div class="fila">
-    <button class="btn btn-sec" id="btn-vaciar">Vaciar</button>
+    <button class="btn btn-principal" id="btn-cobrar"><span>✅</span> Pagado</button>
     <button class="btn btn-sec" id="btn-seguir">Seguir escaneando</button>
   </div>
+  <button class="btn-link hist-limpiar" id="btn-vaciar">🧹 Vaciar carrito</button>
 
   <div class="hist">
     <div class="hist-hd">
@@ -645,7 +644,7 @@
     <span class="ic">📷</span><span>Escanear</span>
   </button>
   <button class="dock-btn" id="dock-suma" data-ir="v-suma">
-    <span class="ic">🧮</span><span>Total</span>
+    <span class="ic">🧮</span><span>Compra</span>
     <span class="dock-badge" id="dock-badge">0</span>
   </button>
   <button class="dock-btn" id="dock-comparar" data-ir="v-comparar">
@@ -666,7 +665,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-10-v3-historial';
+  var VERSION = 'chino-2026-12-10-v4-compra';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -798,7 +797,7 @@
     if (!suma.length) { avisar('No hay nada para cobrar todavía'); return; }
     var total = totalSuma();
     var cant = cantidadSuma();
-    if (!confirm('¿Cobrar ' + plata(total) + ' y guardar la compra?')) return;
+    if (!confirm('¿Marcar como pagado ' + plata(total) + ' y guardar la compra?')) return;
 
     var items = [];
     suma.forEach(function (i) {
@@ -829,7 +828,7 @@
     refrescar();
     pintarHistorial();
     vibrar();
-    avisar('Compra guardada · ' + plata(total), 2600);
+    avisar('Pagado · ' + plata(total) + ' guardado', 2600);
   }
 
   function borrarCompra(id) {
@@ -876,14 +875,14 @@
         '<div class="empty" style="padding:26px 16px 22px">' +
           '<div class="empty-ic">🧾</div>' +
           '<div class="empty-t">Todavía no hay compras</div>' +
-          '<div class="empty-s">Cuando pases por caja tocá <b>Cobrar</b><br>y la compra queda guardada acá.</div>' +
+          '<div class="empty-s">Cuando pases por caja tocá <b>Pagado</b><br>y la compra queda guardada acá.</div>' +
         '</div>';
       return;
     }
 
     var html = '<div class="hist-resumen">' +
       '<div>' +
-        '<div class="hist-rl">Total gastado</div>' +
+        '<div class="hist-rl">Gastado</div>' +
         '<div class="hist-rv">' + plata(gastoHistorial()) + '</div>' +
       '</div>' +
       '<div style="text-align:right">' +
