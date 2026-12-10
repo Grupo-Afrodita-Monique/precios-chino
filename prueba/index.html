@@ -145,13 +145,13 @@
           display: grid; place-items: center; border: 1px solid rgba(148,163,184,.18); }
   .foto img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .foto-ph { font-size: 1rem; color: #94a3b8; display: grid; place-items: center; width: 100%; height: 100%; background: rgba(148,163,184,.12); }
-  .foto-cart { width: 46px; height: 46px; }
-  .foto-scan { width: 84px; height: 84px; }
-  .foto-comp { width: 100%; height: 156px; margin-bottom: 14px; }
-  .foto-comp .foto-ph { font-size: 1.7rem; }
+  .foto-cart { width: 66px; height: 66px; }
+  .foto-scan { width: 118px; height: 118px; }
+  .foto-comp { width: 100%; height: 240px; margin-bottom: 16px; }
+  .foto-comp .foto-ph { font-size: 2rem; }
   .scan-head { display: flex; gap: 13px; align-items: center; }
   .scan-head .scan-info { min-width: 0; flex: 1; }
-  .foto-edit { width: 40px; height: 40px; }
+  .foto-edit { width: 58px; height: 58px; }
   .item-con-foto { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; }
 
   /* ---------- filas del carrito ---------- */
@@ -740,14 +740,21 @@
   }
 
   // ---------- fotos de productos ----------
-  // La misma foto sirve en cualquier súper: el código de barras identifica el producto.
-  // 1) se busca en el catálogo de Coto por nombre, 2) si no hay, Open Food Facts por código.
+  // La foto se busca por el código de barras: el mismo producto tiene el mismo código
+  // en cualquier supermercado. Orden: Coto -> Día -> Carrefour -> Chango Más -> Open Food Facts.
   var CLAVE_FOTOS = 'precios_chino_fotos';
   var CLAVE_FOTOS_V = 'precios_chino_fotos_v';
-  var FOTOS_VERSION = 'v1';
+  var FOTOS_VERSION = 'v2';
   var COTO_KEY = 'key_r6xzz4IAoTWcipni';
+  var VTEX = [
+    { host: 'diaonline.supermercadosdia.com.ar', nombre: 'Día' },
+    { host: 'www.carrefour.com.ar', nombre: 'Carrefour' },
+    { host: 'www.masonline.com.ar', nombre: 'Chango Más' }
+  ];
   var fotos = {};
   var fotosEnCurso = {};
+  var colaFotos = [];
+  var procesandoCola = false;
 
   function cargarFotos() {
     var v = null;
@@ -761,27 +768,54 @@
   }
   function guardarFotos() { try { localStorage.setItem(CLAVE_FOTOS, JSON.stringify(fotos)); } catch (e) {} }
   function fotoDe(codigo) { return fotos[String(codigo)] || ''; }
+  function olvidarFoto(codigo) { delete fotos[String(codigo)]; guardarFotos(); }
 
+  // Coto: busco por nombre y me quedo solo con el producto que tiene el mismo código de barras
   function consultaCoto(nombre, codigo) {
+    var cod = String(codigo || '').trim();
     var q = String(nombre || '').replace(/["',]/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!q) return Promise.resolve('');
+    if (!cod || !q) return Promise.resolve('');
     var url = 'https://ac.cnstrc.com/search/' + encodeURIComponent(q) +
-              '?key=' + COTO_KEY + '&i=products&num_results_per_page=8&c=coto';
+              '?key=' + COTO_KEY + '&i=products&num_results_per_page=10&c=coto';
     return fetch(url).then(function (r) { return r.json(); }).then(function (d) {
       var res = (d && d.response && d.response.results) || [];
-      var cod = String(codigo || '');
-      var primero = '', exacto = '';
-      res.forEach(function (r) {
-        var dat = r.data || {};
-        var img = dat.image_url || dat.product_large_image_url || dat.product_medium_image_url || '';
-        if (!img) return;
-        if (!primero) primero = img;
-        // el mismo producto tiene el mismo código de barras en cualquier súper
-        if (cod && String(dat.product_main_ean || '') === cod) exacto = img;
-      });
-      return exacto || primero;
+      for (var i = 0; i < res.length; i++) {
+        var dat = res[i].data || {};
+        if (String(dat.product_main_ean || '') === cod) {
+          return dat.image_url || dat.product_large_image_url || dat.product_medium_image_url || '';
+        }
+      }
+      return '';
     }).catch(function () { return ''; });
   }
+
+  // Día, Carrefour y Chango Más: búsqueda directa por código de barras
+  function consultaVtex(host, codigo) {
+    var ean = String(codigo || '').trim();
+    if (!/^[0-9]{8,14}$/.test(ean)) return Promise.resolve('');
+    var url = 'https://' + host + '/api/io/_v/api/intelligent-search/product_search/?query=' +
+              ean + '&count=3&locale=es-AR';
+    return fetch('https://r.jina.ai/' + url).then(function (r) { return r.text(); }).then(function (txt) {
+      var i = txt.indexOf('{');
+      if (i < 0) return '';
+      var d;
+      try { d = JSON.parse(txt.slice(i)); } catch (e) { return ''; }
+      var prods = d.products || [];
+      for (var j = 0; j < prods.length; j++) {
+        var pr = prods[j];
+        var items = pr.items || [];
+        var coincide = String(pr.ean || '') === ean;
+        items.forEach(function (it) { if (String(it.ean || '') === ean) coincide = true; });
+        if (!coincide) continue;
+        for (var k = 0; k < items.length; k++) {
+          var imgs = items[k].images || [];
+          for (var m = 0; m < imgs.length; m++) if (imgs[m].imageUrl) return imgs[m].imageUrl;
+        }
+      }
+      return '';
+    }).catch(function () { return ''; });
+  }
+
   function consultaOpenFoodFacts(codigo) {
     var ean = String(codigo || '').trim();
     if (!/^[0-9]{8,14}$/.test(ean)) return Promise.resolve('');
@@ -790,25 +824,47 @@
       .then(function (d) { return (d && d.product && d.product.image_front_url) || ''; })
       .catch(function () { return ''; });
   }
+
+  function resolverFoto(p) {
+    return consultaCoto(p.nombre, p.codigo).then(function (u) {
+      if (u) return u;
+      var cadena = Promise.resolve('');
+      VTEX.forEach(function (t) {
+        cadena = cadena.then(function (previo) {
+          return previo || consultaVtex(t.host, p.codigo);
+        });
+      });
+      return cadena;
+    }).then(function (u) {
+      if (u) return u;
+      return consultaOpenFoodFacts(p.codigo);
+    });
+  }
+
+  // una búsqueda por vez, para no saturar las búsquedas de los súper
   function buscarFoto(p) {
     if (!p || !p.codigo) return;
     var cod = String(p.codigo);
     if (Object.prototype.hasOwnProperty.call(fotos, cod) || fotosEnCurso[cod]) return;
     fotosEnCurso[cod] = true;
-    consultaCoto(p.nombre, p.codigo).then(function (u) {
-      if (u) return u;
-      return consultaOpenFoodFacts(cod);
-    }).then(function (u) {
-      fotosEnCurso[cod] = false;
-      fotos[cod] = u || '';
+    colaFotos.push(p);
+    procesarColaFotos();
+  }
+  function procesarColaFotos() {
+    if (procesandoCola || !colaFotos.length) return;
+    procesandoCola = true;
+    var p = colaFotos.shift();
+    resolverFoto(p).then(function (u) {
+      fotos[String(p.codigo)] = u || '';
       guardarFotos();
       pintarFotos();
-    }).catch(function () { fotosEnCurso[cod] = false; });
+    }).catch(function () {}).then(function () {
+      fotosEnCurso[String(p.codigo)] = false;
+      procesandoCola = false;
+      setTimeout(procesarColaFotos, 400);
+    });
   }
-  function olvidarFoto(codigo) {
-    delete fotos[String(codigo)];
-    guardarFotos();
-  }
+
   function pintarFotos() {
     var imgs = document.querySelectorAll('img[data-foto]');
     for (var i = 0; i < imgs.length; i++) {
@@ -823,11 +879,11 @@
       if (ph) ph.classList.add('oculto');
     }
   }
-  // algunas fotos de súper no cargan directo en el navegador: las paso por un proxy de imágenes
+  // algunas fotos no cargan directo en el navegador: las paso por un proxy de imágenes
   function proxear(u) {
     if (!u) return '';
     if (u.indexOf('cotodigital3') >= 0 || u.indexOf('coto.com.ar') >= 0) {
-      return 'https://images.weserv.nl/?url=' + encodeURIComponent(u.replace(/^https?:\/\//, '')) + '&w=420&output=jpg';
+      return 'https://images.weserv.nl/?url=' + encodeURIComponent(u.replace(/^https?:\/\//, '')) + '&w=600&output=jpg';
     }
     return u;
   }
