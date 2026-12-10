@@ -14,6 +14,7 @@
 <link rel="icon" href="icon-192.png">
 <title>Precios del chino</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://unpkg.com/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <style>
   :root {
     --bg: #080d18;
@@ -139,6 +140,17 @@
   .codigo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .73rem; color: #64748b; margin-top: 8px; letter-spacing: .04em; }
   .mt { margin-top: 14px; }
   .hint { font-size: .74rem; color: #6d829e; text-align: center; margin-top: 14px; line-height: 1.5; }
+
+  /* ---------- código de barras ---------- */
+  .barcode { background: #fff; border-radius: 14px; padding: 10px 12px 8px; margin-top: 14px;
+             display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .barcode svg { width: 100%; height: auto; max-height: 88px; display: block; }
+  .barcode .txt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem;
+                  color: #0b1220; letter-spacing: .14em; font-weight: 700; }
+  .precios-guardados { margin-top: 16px; }
+  .precios-guardados .titulo { font-size: .66rem; color: var(--muted); font-weight: 850;
+                               text-transform: uppercase; letter-spacing: .07em; margin-bottom: 8px; }
+  .precios-guardados .tienda .n { font-size: .8rem; color: var(--txt); letter-spacing: .04em; }
 
   /* ---------- fotos ---------- */
   .foto { position: relative; border-radius: 14px; overflow: hidden; background: #fff; flex: none;
@@ -957,6 +969,52 @@
   }
 
   // ---------- pantalla escanear ----------
+  function pintarBarcode() {
+    if (typeof JsBarcode === 'undefined') return;
+    var svgs = document.querySelectorAll('svg[data-bc]');
+    for (var i = 0; i < svgs.length; i++) {
+      var svg = svgs[i];
+      if (svg.getAttribute('data-pintado')) continue;
+      try {
+        JsBarcode(svg, svg.getAttribute('data-bc'), {
+          format: 'CODE128', displayValue: false, height: 70, width: 1.6,
+          margin: 0, lineColor: '#0b1220', background: '#ffffff'
+        });
+        svg.setAttribute('data-pintado', '1');
+      } catch (e) {}
+    }
+  }
+  function bloqueBarcode(codigo) {
+    return '<div class="barcode">' +
+      '<svg data-bc="' + escapar(codigo) + '"></svg>' +
+      '<div class="txt">' + escapar(codigo) + '</div>' +
+      '</div>';
+  }
+  // todos los precios guardados, con el color de la comparación
+  function celdasPrecios(p) {
+    var validos = [];
+    TIENDAS.forEach(function (t) { if (precioValido(p.precios[t.id])) validos.push(p.precios[t.id]); });
+    var minV = validos.length ? Math.min.apply(null, validos) : null;
+    var maxV = validos.length ? Math.max.apply(null, validos) : null;
+    var hayVariedad = validos.length > 1 && maxV > minV;
+    var celdas = TIENDAS.map(function (t) {
+      var v = p.precios[t.id];
+      var tiene = precioValido(v);
+      var clase = '', tag = '';
+      if (tiene) {
+        if (!hayVariedad || v === minV) { clase = ' mejor'; tag = '<div class="tag">MÁS BARATO</div>'; }
+        else if (v === maxV) { clase = ' caro'; tag = '<div class="tag">MÁS CARO</div>'; }
+        else { clase = ' medio'; tag = '<div class="tag">PRECIO MEDIO</div>'; }
+      }
+      return '<div class="tienda' + clase + '">' +
+        '<div class="n">' + t.nombre + '</div>' +
+        '<div class="v' + (tiene ? '' : ' sin') + '">' + plata(v) + '</div>' + tag +
+        '</div>';
+    }).join('');
+    return '<div class="precios-guardados"><div class="titulo">Precios guardados</div>' +
+           '<div class="comparativa">' + celdas + '</div></div>';
+  }
+
   function pintarEscanear(codigo, sumarAuto) {
     var p = porCodigo(codigo);
     var cont = document.getElementById('res-escanear');
@@ -964,8 +1022,10 @@
       cont.innerHTML =
         '<div class="card"><div class="nombre">Producto no cargado</div>' +
         '<div class="meta">El código ' + escapar(codigo) + ' todavía no está en la lista.</div>' +
+        bloqueBarcode(codigo) +
         '<div class="scan-suma"><span class="pill gris">No se suma</span></div></div>' +
         '<button class="btn btn-sec" id="btn-cargar-nuevo">✏️ Cargarlo en Editar</button>';
+      pintarBarcode();
       document.getElementById('btn-cargar-nuevo').onclick = function () {
         ir('v-editar'); abrirFormulario(codigo, null);
       };
@@ -994,12 +1054,14 @@
           '<div class="scan-info">' +
             '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
             '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · Chino</div>' +
-            '<div class="codigo">' + escapar(p.codigo) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="precio">' + plata(p.precios.chino) + '</div>' +
+        bloqueBarcode(p.codigo) +
+        celdasPrecios(p) +
         linea +
       '</div>';
+    pintarBarcode();
     buscarFoto(p);
 
     if (!tienePrecio) {
