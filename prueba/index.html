@@ -369,6 +369,35 @@
   .ms-cerrar { width: 100%; padding: 14px; border-radius: 16px; color: var(--muted); font-size: .86rem; }
 
   /* ---------- barra de caja (escaneo continuo) ---------- */
+  #cant-modal {
+    display: none; position: fixed; inset: 0; z-index: 130;
+    background: rgba(4,8,16,.88); padding: 18px;
+    align-items: center; justify-content: center;
+  }
+  #cant-modal.show { display: flex; }
+  .cant-box {
+    width: 100%; max-width: 330px; background: #0d1524; border: 1px solid var(--line);
+    border-radius: 22px; padding: 20px 18px; text-align: center;
+  }
+  .cant-nom { font-size: 1rem; font-weight: 820; }
+  .cant-precio { font-size: .84rem; color: var(--accent); font-weight: 800; margin-top: 4px; }
+  .cant-sub { font-size: .78rem; color: var(--muted); margin: 12px 0 10px; line-height: 1.35; }
+  .cant-stepper { display: flex; align-items: center; gap: 10px; justify-content: center; }
+  .cant-stepper button {
+    width: 54px; height: 54px; border-radius: 16px; font-size: 1.5rem; font-weight: 800;
+    background: rgba(148,163,184,.14); color: #e9eef8; border: 1px solid var(--line);
+  }
+  .cant-stepper input {
+    width: 92px; height: 54px; text-align: center; font-size: 1.5rem; font-weight: 800;
+    background: #16223a; color: #f1f5f9; border: 1px solid var(--line); border-radius: 16px;
+    -moz-appearance: textfield;
+  }
+  .cant-stepper input::-webkit-outer-spin-button,
+  .cant-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .cant-btns { display: flex; gap: 9px; margin-top: 16px; }
+  .cant-btns button { flex: 1; padding: 14px; border-radius: 15px; font-size: .9rem; background: rgba(148,163,184,.14); color: #e9eef8; border: 1px solid var(--line); }
+  .cant-btns button.ok { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: var(--ink); border: none; }
+
   #caja-bar {
     display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 102;
     padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
@@ -745,6 +774,24 @@
   </div>
 </div>
 
+<!-- ============ CANTIDAD (modo compra) ============ -->
+<div id="cant-modal">
+  <div class="cant-box">
+    <div class="cant-nom" id="cant-nom">Producto</div>
+    <div class="cant-precio" id="cant-precio">$0</div>
+    <div class="cant-sub" id="cant-sub">¿Cuántas unidades?</div>
+    <div class="cant-stepper">
+      <button id="cant-menos">−</button>
+      <input type="number" id="cant-valor" value="1" inputmode="numeric" min="0">
+      <button id="cant-mas">+</button>
+    </div>
+    <div class="cant-btns">
+      <button id="cant-cancelar">Cancelar</button>
+      <button class="ok" id="cant-agregar">Agregar</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ ESCÁNER ============ -->
 <div id="scanner-wrap">
   <div id="reader"></div>
@@ -768,7 +815,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-10-v7-caja';
+  var VERSION = 'chino-2026-12-10-v8-cantidad';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1505,12 +1552,57 @@
     if (codigo === cajaUltimo && (ahora - cajaUltimoTs) < 2500) return;
     cajaUltimo = codigo; cajaUltimoTs = ahora;
 
+    if (cantCodigo) return;   // ya hay un panel de cantidad abierto
     var p = porCodigo(codigo);
     if (!p) { pintarCaja(null, codigo); avisar('Código ' + codigo + ' sin cargar', 2200); return; }
     if (!precioValido(p.precios.chino)) { pintarCaja(p, codigo, 'sin precio'); avisar('Sin precio cargado', 2000); return; }
-    sumarProducto(p);
     vibrar();
     pintarCaja(p);
+    abrirCantidad(p);         // un escaneo = una pregunta de cantidad
+  }
+
+  // ---------- cantidad: un solo escaneo, pregunta unidades ----------
+  var cantCodigo = null;
+  function abrirCantidad(p) {
+    cantCodigo = String(p.codigo);
+    var enCarrito = itemSuma(cantCodigo);
+    document.getElementById('cant-nom').textContent = p.nombre || p.codigo;
+    document.getElementById('cant-precio').textContent = plata(p.precios.chino) + (p.presentacion ? ' · ' + p.presentacion : '');
+    document.getElementById('cant-sub').textContent = enCarrito
+      ? 'Ya tenés ' + enCarrito.cant + ' en la compra. La cantidad reemplaza el total.'
+      : '¿Cuántas unidades?';
+    var campo = document.getElementById('cant-valor');
+    campo.value = enCarrito ? enCarrito.cant : 1;
+    document.getElementById('cant-modal').classList.add('show');
+    try { if (scanner && scanner.pause) scanner.pause(true); } catch (e) {}
+    setTimeout(function () { try { campo.select(); } catch (e) {} }, 120);
+  }
+  function cerrarCantidad(reanudar) {
+    document.getElementById('cant-modal').classList.remove('show');
+    cantCodigo = null;
+    if (reanudar === false) return;
+    try { if (scanner && scanner.resume) scanner.resume(); } catch (e) {}
+  }
+  function fijarCantidad(p, n) {
+    var it = itemSuma(p.codigo);
+    if (n <= 0) {
+      if (it) { suma = suma.filter(function (x) { return x.codigo !== p.codigo; }); guardarSuma(); refrescar(); }
+      return;
+    }
+    if (it) { it.cant = n; } else { suma.push({ codigo: String(p.codigo), cant: n }); }
+    guardarSuma();
+    refrescar();
+  }
+  function aplicarCantidad() {
+    if (!cantCodigo) return;
+    var n = parseInt(document.getElementById('cant-valor').value, 10);
+    if (!isFinite(n) || n < 0) { avisar('Poné una cantidad'); return; }
+    var p = porCodigo(cantCodigo);
+    if (!p) { cerrarCantidad(); return; }
+    fijarCantidad(p, n);
+    vibrar();
+    avisar(n <= 0 ? 'Quitado de la compra' : (n === 1 ? '1 unidad' : n + ' unidades'));
+    cerrarCantidad();
   }
 
   function pintarCaja(p, codigo, motivo) {
@@ -1907,6 +1999,22 @@
     abrirScanner('comparar');
   };
   document.getElementById('btn-scan-editar').onclick = function () { abrirScanner('editar'); };
+  document.getElementById('cant-menos').onclick = function () {
+    var c = document.getElementById('cant-valor');
+    var v = parseInt(c.value, 10); if (!isFinite(v)) v = 1;
+    c.value = Math.max(0, v - 1);
+  };
+  document.getElementById('cant-mas').onclick = function () {
+    var c = document.getElementById('cant-valor');
+    var v = parseInt(c.value, 10); if (!isFinite(v)) v = 0;
+    c.value = v + 1;
+  };
+  document.getElementById('cant-agregar').onclick = aplicarCantidad;
+  document.getElementById('cant-cancelar').onclick = function () { cerrarCantidad(); };
+  document.getElementById('cant-valor').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); aplicarCantidad(); }
+  });
+
   document.getElementById('btn-cerrar-scanner').onclick = function () { cerrarScanner(false); };
   document.getElementById('btn-nuevo').onclick = function () { abrirFormulario('', null); };
   document.getElementById('btn-guardar').onclick = guardarFormulario;
