@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-10-v6-solo-bienvenido">
+<meta name="app-version" content="chino-2026-12-10-v7-caja">
 <script>
 (function () {
   try {
@@ -588,7 +588,7 @@
 
   <div class="hero">
     <div class="hero-top">
-      <span class="hero-lbl">Total a pagar</span>
+      <span class="hero-lbl">En esta compra</span>
       <span class="hero-chip" id="home-chip">0 productos</span>
     </div>
     <div class="hero-num" id="home-total">$0</div>
@@ -768,7 +768,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-10-v5-caja';
+  var VERSION = 'chino-2026-12-10-v7-caja';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1015,7 +1015,8 @@
     var chip = document.getElementById('hist-chip');
     if (chip) {
       chip.textContent = curso
-        ? pagadas + ' pagadas · ' + curso + ' en curso'
+        ? (pagadas === 1 ? '1 pagada' : pagadas + ' pagadas') + ' · ' +
+          (curso === 1 ? '1 en curso' : curso + ' en curso')
         : (pagadas === 1 ? '1 compra' : pagadas + ' compras');
     }
 
@@ -1460,7 +1461,7 @@
     if (enCaja) pintarCaja(null);
     if (typeof Html5Qrcode === 'undefined') {
       escaneando = false;
-      document.getElementById('scanner-wrap').style.display = 'none';
+      ocultarScannerUI();
       avisar('No cargó el lector, revisá la conexión', 3000);
       return;
     }
@@ -1477,14 +1478,17 @@
       function () {}
     ).catch(function (err) {
       escaneando = false;
-      document.getElementById('scanner-wrap').style.display = 'none';
+      ocultarScannerUI();
       avisar('No se pudo abrir la cámara', 3000);
     });
   }
-  function cerrarScanner(irACompra) {
+  function ocultarScannerUI() {
     document.getElementById('scanner-wrap').style.display = 'none';
     document.getElementById('caja-bar').classList.remove('show');
     document.getElementById('scanner-bar').style.display = 'flex';
+  }
+  function cerrarScanner(irACompra) {
+    ocultarScannerUI();
     if (irACompra) { ir('v-suma'); }
     if (!scanner) { escaneando = false; return; }
     scanner.stop().then(function () {
