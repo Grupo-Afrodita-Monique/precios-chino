@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-10-v8-cantidad">
+<meta name="app-version" content="chino-2026-12-10-v9-autocompletar">
 <script>
 (function () {
   try {
@@ -815,7 +815,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-10-v8-cantidad';
+  var VERSION = 'chino-2026-12-10-v9-autocompletar';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1915,6 +1915,49 @@
     setTimeout(function () {
       (existente ? document.getElementById('f-nombre') : document.getElementById('f-codigo')).focus();
     }, 120);
+    if (!existente && String(codigo || '').trim()) autocompletar(codigo);
+  }
+
+  // ---------- datos del producto desde la base publica ----------
+  // El codigo de barras es el mismo en cualquier supermercado: si no lo tenemos,
+  // buscamos nombre y presentacion afuera y solo queda escribir el precio.
+  function consultarBase(codigo) {
+    var bases = [
+      'https://world.openfoodfacts.org/api/v2/product/',
+      'https://world.openbeautyfacts.org/api/v2/product/',
+      'https://world.openproductsfacts.org/api/v2/product/'
+    ];
+    var campos = '.json?fields=product_name,product_name_es,brands,quantity';
+    function intentar(i) {
+      if (i >= bases.length) return Promise.resolve(null);
+      var url = bases[i] + encodeURIComponent(codigo) + campos;
+      return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.status === 1 && d.product) return d.product;
+        return intentar(i + 1);
+      }).catch(function () { return intentar(i + 1); });
+    }
+    return intentar(0);
+  }
+
+  function autocompletar(codigo) {
+    var campoNombre = document.getElementById('f-nombre');
+    var campoPres = document.getElementById('f-presentacion');
+    if (campoNombre.value.trim() && campoPres.value.trim()) return;
+    avisar('Buscando datos del producto…', 1500);
+    consultarBase(String(codigo).trim()).then(function (prod) {
+      if (!prod) return;
+      var nombre = String(prod.product_name_es || prod.product_name || '').trim();
+      var marca = String(prod.brands || '').split(',')[0].trim();
+      if (nombre && marca && nombre.toLowerCase().indexOf(marca.toLowerCase()) < 0) nombre = marca + ' ' + nombre;
+      var cant = String(prod.quantity || '').trim();
+      var completo = false;
+      if (nombre && !campoNombre.value.trim()) { campoNombre.value = nombre; completo = true; }
+      if (cant && !campoPres.value.trim()) { campoPres.value = cant; completo = true; }
+      if (completo) {
+        avisar('Datos completados, poné el precio', 2200);
+        document.getElementById('f-chino').focus();
+      }
+    }).catch(function () {});
   }
 
   function guardarFormulario() {
