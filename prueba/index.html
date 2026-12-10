@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-09-v1-carrito">
+<meta name="app-version" content="chino-2026-12-10-v1-bienvenida">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
@@ -322,9 +322,119 @@
   }
   #scanner-bar button { flex: 1; padding: 15px; border-radius: 16px; background: rgba(148,163,184,.14); color: #e9eef8; font-size: .92rem; border: 1px solid var(--line); }
   .pie-app { text-align: center; font-size: .64rem; color: #41536b; margin-top: 18px; letter-spacing: .04em; }
+
+  /* ---------- presentación de bienvenida ---------- */
+  #splash {
+    position: fixed; inset: 0; z-index: 900; background: #080d18;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    overflow: hidden; opacity: 1;
+    transition: opacity .6s ease, transform .6s ease;
+    cursor: pointer;
+  }
+  #splash.off { opacity: 0; transform: scale(1.04); pointer-events: none; }
+  #splash .sp-foto {
+    position: absolute; inset: 0;
+    background-image: url('splash.jpg');
+    background-size: cover; background-position: 62% 42%;
+    animation: spZoom 7s ease-out both;
+  }
+  @keyframes spZoom { from { transform: scale(1.1); } to { transform: scale(1.01); } }
+  #splash .sp-velo {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(180deg, rgba(8,13,24,.62) 0%, rgba(8,13,24,.06) 24%, rgba(8,13,24,.74) 60%, #080d18 90%),
+      radial-gradient(95% 55% at 50% 102%, rgba(16,185,129,.22) 0%, transparent 72%);
+  }
+  #splash .sp-txt {
+    position: relative; padding: 0 26px calc(44px + env(safe-area-inset-bottom));
+  }
+  .sp-marca {
+    display: flex; align-items: center; gap: 9px; margin-bottom: 15px;
+    font-size: .67rem; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #9fe8c6;
+  }
+  .sp-marca i { display: block; width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 6px rgba(52,211,153,.16); }
+  .sp-hola {
+    margin: 0; font-size: 22vw; line-height: .88; white-space: nowrap;
+    font-weight: 900; letter-spacing: -.045em; color: #fff;
+    text-shadow: 0 18px 46px rgba(0,0,0,.6);
+    animation: spSube .8s cubic-bezier(.2,.8,.3,1) both .05s;
+  }
+  .sp-sub {
+    margin: 17px 0 0; font-size: .95rem; font-weight: 600; color: #c9d7ea; line-height: 1.4;
+    animation: spSube .8s cubic-bezier(.2,.8,.3,1) both .2s;
+  }
+  .sp-barra { margin-top: 26px; height: 4px; border-radius: 999px; background: rgba(148,163,184,.22); overflow: hidden; }
+  .sp-barra i {
+    display: block; height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, #34d399, #10b981);
+    box-shadow: 0 0 16px rgba(52,211,153,.55);
+  }
+  .sp-barra i.run { animation: spBarra var(--sp-ms, 5000ms) linear forwards; }
+  @keyframes spBarra { from { width: 0; } to { width: 100%; } }
+  @keyframes spSube { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  .sp-tip {
+    margin: 13px 0 0; font-size: .71rem; font-weight: 700; letter-spacing: .15em;
+    text-transform: uppercase; color: #6f86a5;
+    animation: spLatido 2.4s ease-in-out infinite;
+  }
+  @keyframes spLatido { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    #splash .sp-foto, .sp-hola, .sp-sub, .sp-tip { animation: none !important; }
+  }
 </style>
 </head>
 <body>
+
+<!-- ============ PRESENTACIÓN DE BIENVENIDA ============ -->
+<div id="splash" role="dialog" aria-label="Bienvenido a Precios del chino">
+  <div class="sp-foto"></div>
+  <div class="sp-velo"></div>
+  <div class="sp-txt">
+    <div class="sp-marca"><i></i>Precios del chino</div>
+    <h2 class="sp-hola">Bienvenido</h2>
+    <p class="sp-sub">Escaneá, sumá y compará precios<br>en el chino, Mily y Chela.</p>
+    <div class="sp-barra"><i id="sp-barra"></i></div>
+    <p class="sp-tip">Tocá para entrar</p>
+  </div>
+</div>
+<script>
+(function () {
+  var SEGUNDOS = 5;
+  var sp = document.getElementById('splash');
+  if (!sp) return;
+  var barra = document.getElementById('sp-barra');
+  barra.style.setProperty('--sp-ms', (SEGUNDOS * 1000) + 'ms');
+  requestAnimationFrame(function () { barra.classList.add('run'); });
+  var saliendo = false;
+  function entrar() {
+    if (saliendo) return;
+    saliendo = true;
+    sp.classList.add('off');
+    setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 700);
+  }
+  // "Bienvenido" lo más grande posible sin cortarse, en cualquier pantalla
+  var hola = sp.querySelector('.sp-hola');
+  function ajustarHola() {
+    if (!hola) return;
+    var padre = hola.parentNode;
+    var est = getComputedStyle(padre);
+    var caja = padre.clientWidth - parseFloat(est.paddingLeft || 0) - parseFloat(est.paddingRight || 0);
+    hola.style.fontSize = '100px';
+    var ancho = hola.scrollWidth || hola.getBoundingClientRect().width;
+    if (!ancho) return;
+    var nuevo = Math.floor(100 * (caja / ancho) * 0.99);
+    hola.style.fontSize = Math.max(28, nuevo) + 'px';
+  }
+  ajustarHola();
+  window.addEventListener('load', ajustarHola);
+  window.addEventListener('resize', ajustarHola);
+  window.addEventListener('orientationchange', function () { setTimeout(ajustarHola, 150); });
+
+  var reloj = setTimeout(entrar, SEGUNDOS * 1000);
+  sp.addEventListener('click', function () { clearTimeout(reloj); entrar(); });
+  sp.addEventListener('touchstart', function () { clearTimeout(reloj); entrar(); }, { passive: true });
+})();
+</script>
 
 <div class="aviso" id="aviso"></div>
 

@@ -1,7 +1,7 @@
 /* Service worker de Precios del chino
    Estrategia: primero la red para el HTML (para tomar cambios),
    y cache como respaldo cuando no hay señal. */
-const VERSION = 'precios-v5';
+const VERSION = 'precios-v6';
 const CACHE = VERSION;
 
 const ARCHIVOS = [
@@ -10,7 +10,8 @@ const ARCHIVOS = [
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
-  './icon-512-maskable.png'
+  './icon-512-maskable.png',
+  './splash.jpg'
 ];
 
 self.addEventListener('install', (evento) => {
