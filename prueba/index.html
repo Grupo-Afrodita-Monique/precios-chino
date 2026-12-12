@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-10-v11-cargar-desde-carrito">
+<meta name="app-version" content="chino-2026-12-12-v12-camara-rapida">
 <script>
 (function () {
   try {
@@ -35,6 +35,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <title>Precios del chino</title>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://unpkg.com/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <style>
@@ -871,7 +872,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-10-v11-cargar-desde-carrito';
+  var VERSION = 'chino-2026-12-12-v12-camara-rapida';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1550,9 +1551,39 @@
     window.scrollTo(0, 0);
   }
 
+  // ---------- cámara: precalentado y memoria del dispositivo ----------
+  var camaraId = null;
+  var camaraCaliente = false;
+  try { camaraId = localStorage.getItem('precios_chino_cam') || null; } catch (e) {}
+  function calentarCamara() {
+    if (camaraCaliente) return Promise.resolve();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.resolve();
+    camaraCaliente = true;
+    var pedido = { video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } };
+    return navigator.mediaDevices.getUserMedia(pedido).then(function (stream) {
+      try {
+        var track = stream.getVideoTracks()[0];
+        var st = track && track.getSettings ? track.getSettings() : {};
+        if (st && st.deviceId) {
+          camaraId = st.deviceId;
+          try { localStorage.setItem('precios_chino_cam', camaraId); } catch (e) {}
+        }
+      } catch (e) {}
+      stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+    }).catch(function () { camaraCaliente = false; });
+  }
+  // si ya dio permiso antes, calentamos apenas abre la app
+  if (navigator.permissions && navigator.permissions.query) {
+    navigator.permissions.query({ name: 'camera' }).then(function (perm) {
+      if (perm.state === 'granted') calentarCamara();
+      perm.onchange = function () { if (perm.state === 'granted') calentarCamara(); };
+    }).catch(function () {});
+  }
+
   // ---------- escáner ----------
   function abrirScanner(modo) {
     if (escaneando) return;
+    calentarCamara();
     modoScan = modo || 'compra';
     escaneando = true;
     cajaUltimo = ''; cajaUltimoTs = 0;
@@ -1568,22 +1599,41 @@
       avisar('No cargó el lector, revisá la conexión', 3000);
       return;
     }
-    scanner = new Html5Qrcode('reader');
-    scanner.start(
-      { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 260, height: 160 } },
-      function (texto) {
+    // reusar la instancia: crear el lector cada vez cuesta medio segundo
+    if (!scanner) scanner = new Html5Qrcode('reader');
+    var fuente = camaraId ? { deviceId: { exact: camaraId } } : { facingMode: 'environment' };
+    var cfg = {
+      fps: 15,
+      qrbox: { width: 260, height: 160 },
+      disableFlip: true,
+      // si el teléfono tiene el lector nativo, arranca mucho más rápido
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+    };
+    var arrancar = function () {
+      scanner.start(fuente, cfg, function (texto) {
         if (modoScan === 'compra') { cajaLeer(texto); return; }
         vibrar();                 // lector silencioso: sin beep
         cerrarScanner();
         alLeer(texto, modoScan);
-      },
-      function () {}
-    ).catch(function (err) {
-      escaneando = false;
-      ocultarScannerUI();
-      avisar('No se pudo abrir la cámara', 3000);
-    });
+      }, function () {}).catch(function (err) {
+        // si falló por el deviceId guardado, probamos con la cámara por defecto
+        if (camaraId) {
+          camaraId = null;
+          try { localStorage.removeItem('precios_chino_cam'); } catch (e) {}
+          scanner.start({ facingMode: 'environment' }, cfg, function (texto) {
+            if (modoScan === 'compra') { cajaLeer(texto); return; }
+            vibrar(); cerrarScanner(); alLeer(texto, modoScan);
+          }, function () {}).catch(function () {
+            escaneando = false; ocultarScannerUI(); avisar('No se pudo abrir la cámara', 3000);
+          });
+          return;
+        }
+        escaneando = false;
+        ocultarScannerUI();
+        avisar('No se pudo abrir la cámara', 3000);
+      });
+    };
+    arrancar();
   }
   function ocultarScannerUI() {
     document.getElementById('scanner-wrap').style.display = 'none';
@@ -1595,9 +1645,8 @@
     if (irACompra) { ir('v-suma'); }
     if (!scanner) { escaneando = false; return; }
     scanner.stop().then(function () {
-      try { scanner.clear(); } catch (e) {}
-      scanner = null; escaneando = false;
-    }).catch(function () { scanner = null; escaneando = false; });
+      escaneando = false;      // dejamos la instancia lista para la próxima
+    }).catch(function () { escaneando = false; });
   }
   // ---------- modo compra: caja del súper ----------
   function cajaLeer(codigo) {
