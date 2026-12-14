@@ -1,28 +1,7 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<script>
-/* Recuperacion automatica: si el telefono no tiene datos, carga lo rescatado de las capturas del 10/12/2026.
-   No toca nada si ya hay productos o compras cargadas, y no vuelve a cargar nunca mas (deja una marca). */
-(function () {
-  try {
-    var FLAG = 'precios_chino_seed_rec';
-    if (localStorage.getItem(FLAG)) return;
-    var K_PROD = 'precios_chino_v2';
-    var K_HIST = 'precios_chino_historial';
-    var PRODS = [{"codigo": "7791473000019", "nombre": "Bon Mase Pionono", "presentacion": "", "precios": {"chino": 2700, "mily": null, "chela": null}, "foto": "", "created": "2026-12-10T20:00:00-03:00", "updated": "2026-12-10T20:00:00-03:00"}, {"codigo": "7790742011701", "nombre": "La Serenísima Crema clásica para batir", "presentacion": "200 ml", "precios": {"chino": 3000, "mily": null, "chela": null}, "foto": "", "created": "2026-12-10T20:00:00-03:00", "updated": "2026-12-10T20:00:00-03:00"}];
-    var HIST = [{"id": "rec-1", "fecha": "2026-12-10T20:32:00-03:00", "estado": "pagado", "total": 12900, "cant": 5, "items": [{"codigo": "7791473000019", "nombre": "Bon Mase Pionono", "presentacion": "", "precio": 2700, "cant": 2, "subtotal": 5400}, {"codigo": "7790742011701", "nombre": "La Serenísima Crema clásica para batir", "presentacion": "200 ml", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-GEL", "nombre": "Gelatina", "presentacion": "40 g", "precio": 1500, "cant": 1, "subtotal": 1500}, {"codigo": "SC-DUR", "nombre": "Duraznos en mitades S/P", "presentacion": "820 g", "precio": 3000, "cant": 1, "subtotal": 3000}]}, {"id": "rec-2", "fecha": "2026-12-10T20:34:00-03:00", "estado": "pagado", "total": 14400, "cant": 6, "items": [{"codigo": "7791473000019", "nombre": "Bon Mase Pionono", "presentacion": "", "precio": 2700, "cant": 2, "subtotal": 5400}, {"codigo": "7790742011701", "nombre": "La Serenísima Crema clásica para batir", "presentacion": "200 ml", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-GEL", "nombre": "Gelatina", "presentacion": "40 g", "precio": 1500, "cant": 1, "subtotal": 1500}, {"codigo": "SC-DUR", "nombre": "Duraznos en mitades S/P", "presentacion": "820 g", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-KNO", "nombre": "Knorr Caldo de verduras", "presentacion": "57 g", "precio": 1500, "cant": 1, "subtotal": 1500}]}, {"id": "rec-3", "fecha": "2026-12-10T20:53:00-03:00", "estado": "pagado", "total": 20400, "cant": 9, "items": [{"codigo": "7791473000019", "nombre": "Bon Mase Pionono", "presentacion": "", "precio": 2700, "cant": 2, "subtotal": 5400}, {"codigo": "7790742011701", "nombre": "La Serenísima Crema clásica para batir", "presentacion": "200 ml", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-GEL", "nombre": "Gelatina", "presentacion": "40 g", "precio": 1500, "cant": 2, "subtotal": 3000}, {"codigo": "SC-DUR", "nombre": "Duraznos en mitades S/P", "presentacion": "820 g", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-KNO", "nombre": "Knorr Caldo de verduras", "presentacion": "57 g", "precio": 1500, "cant": 1, "subtotal": 1500}, {"codigo": "SC-CHA", "nombre": "Chanita Rollos de Cocina", "presentacion": "3 u", "precio": 1500, "cant": 1, "subtotal": 1500}, {"codigo": "SC-TE", "nombre": "Hills Green Té Negro", "presentacion": "50 u", "precio": 3000, "cant": 1, "subtotal": 3000}]}];
-    var prod = [], hist = [];
-    try { prod = JSON.parse(localStorage.getItem(K_PROD) || '[]') || []; } catch (e) {}
-    try { hist = JSON.parse(localStorage.getItem(K_HIST) || '[]') || []; } catch (e) {}
-    if (!Array.isArray(prod)) prod = [];
-    if (!Array.isArray(hist)) hist = [];
-    if (!prod.length) localStorage.setItem(K_PROD, JSON.stringify(PRODS));
-    if (!hist.length) localStorage.setItem(K_HIST, JSON.stringify(HIST));
-    localStorage.setItem(FLAG, '1');
-  } catch (e) {}
-})();
-</script>
+
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -31,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-14-v16-recuperacion-automatica">
+<meta name="app-version" content="chino-2026-12-14-v17-nube-compartida">
 <script>
 (function () {
   try {
@@ -896,7 +875,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-14-v16-recuperacion-automatica';
+  var VERSION = 'chino-2026-12-14-v17-nube-compartida';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -972,6 +951,7 @@
     try {
       localStorage.setItem(CLAVE, JSON.stringify(productos));
       localStorage.setItem(CLAVE_RESPALDO, JSON.stringify(productos));   // copia de seguridad
+      programarSubidaNube();
       return true;
     } catch (e) { avisar('No se pudo guardar en el teléfono', 3000); return false; }
   }
@@ -1066,6 +1046,89 @@
     });
     try { localStorage.setItem(CLAVE_HIST, JSON.stringify(historial)); }
     catch (e) { avisar('No se pudo guardar la compra', 2600); }
+    programarSubidaNube();
+  }
+
+  // ---------- nube: respaldo compartido en la base de datos ----------
+  var SYNC_API = 'https://fable-2525a21e.base44.app/functions/preciosChinoSync';
+  var _nubeTimer = null;
+  var _nubeUltimo = '';
+
+  function nubePintarEstado(txt) {
+    var el = document.getElementById('nube-estado');
+    if (el) el.textContent = txt || '';
+  }
+  function nubePayload() {
+    return { productos: productos, historial: historial, suma: suma };
+  }
+  function programarSubidaNube() {
+    if (!productos.length && !historial.length) return;
+    try { clearTimeout(_nubeTimer); } catch (e) {}
+    _nubeTimer = setTimeout(function () { subirNube(true); }, 4000);
+  }
+  async function subirNube(silencioso) {
+    try {
+      var payload = nubePayload();
+      var texto = JSON.stringify(payload);
+      if (texto === _nubeUltimo) {
+        if (!silencioso) avisar('Ya estaba todo guardado en la nube');
+        return;
+      }
+      nubePintarEstado('Subiendo...');
+      var resp = await fetch(SYNC_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set', datos: payload })
+      });
+      var data = await resp.json();
+      if (!data || !data.ok) {
+        nubePintarEstado('No se pudo subir');
+        if (!silencioso) avisar('No se pudo subir a la nube', 3000);
+        return;
+      }
+      _nubeUltimo = texto;
+      nubePintarEstado('En la nube ' + new Date().toLocaleTimeString());
+      if (!silencioso) avisar('Subido: ' + data.resumen);
+    } catch (e) {
+      nubePintarEstado('Sin conexion');
+      if (!silencioso) avisar('No se pudo subir a la nube', 3000);
+    }
+  }
+  async function bajarNube(forzar) {
+    if (forzar && !confirm('Traer de la nube y reemplazar lo que hay en este telefono.\n\nSeguir?')) return false;
+    nubePintarEstado('Bajando...');
+    try {
+      var resp = await fetch(SYNC_API + '?t=' + Date.now(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'get' })
+      });
+      var data = await resp.json();
+      if (!data || !data.ok || !data.datos) { nubePintarEstado('La nube esta vacia'); return false; }
+      var d = data.datos;
+      productos = Array.isArray(d.productos) ? d.productos : [];
+      historial = Array.isArray(d.historial) ? d.historial : [];
+      suma = Array.isArray(d.suma) ? d.suma : [];
+      try {
+        localStorage.setItem(CLAVE, JSON.stringify(productos));
+        localStorage.setItem(CLAVE_RESPALDO, JSON.stringify(productos));
+        localStorage.setItem(CLAVE_HIST, JSON.stringify(historial));
+        localStorage.setItem(CLAVE_SUMA, JSON.stringify(suma));
+      } catch (e) {}
+      _nubeUltimo = JSON.stringify(nubePayload());
+      refrescar();
+      pintarHistorial();
+      nubePintarEstado('Bajado: ' + (data.resumen || '') + ' ' + new Date().toLocaleTimeString());
+      if (forzar) avisar('Bajado: ' + (data.resumen || ''));
+      return true;
+    } catch (e) {
+      nubePintarEstado('Sin conexion');
+      return false;
+    }
+  }
+  async function nubeArranque() {
+    if (productos.length || historial.length) { programarSubidaNube(); return; }
+    await bajarNube(false);
   }
   function sincronizarHistorial() {
     cargarHistorial();
@@ -1268,6 +1331,9 @@
         '<div class="hist-acciones" style="margin-top:12px">' +
           '<button class="btn-link" id="btn-exportar-hist">⬇️ Exportar respaldo</button>' +
           '<button class="btn-link" id="btn-importar-hist">⬆️ Importar respaldo</button>' +
+          '<button class="btn-link" id="btn-nube-subir">☁️ Subir a la nube</button>' +
+          '<button class="btn-link" id="btn-nube-bajar">☁️ Bajar de la nube</button>' +
+          '<span class="btn-link" id="nube-estado" style="opacity:.65"></span>' +
         '</div>';
       return;
     }
@@ -1325,6 +1391,9 @@
     html += '<div class="hist-acciones" style="margin-top:12px">' +
       '<button class="btn-link" id="btn-exportar-hist">⬇️ Exportar respaldo</button>' +
       '<button class="btn-link" id="btn-importar-hist">⬆️ Importar respaldo</button>' +
+      '<button class="btn-link" id="btn-nube-subir">☁️ Subir a la nube</button>' +
+          '<button class="btn-link" id="btn-nube-bajar">☁️ Bajar de la nube</button>' +
+          '<span class="btn-link" id="nube-estado" style="opacity:.65"></span>' +
     '</div>';
     html += '<button class="btn-link hist-limpiar" id="btn-borrar-hist">Borrar todo el historial</button>';
     cont.innerHTML = html;
@@ -2409,6 +2478,8 @@
     if (!t) return;
     if (t.id === 'btn-exportar-hist') { e.preventDefault(); exportarRespaldo(); }
     if (t.id === 'btn-importar-hist') { e.preventDefault(); elegirRespaldo(); }
+    if (t.id === 'btn-nube-subir') { e.preventDefault(); subirNube(false); }
+    if (t.id === 'btn-nube-bajar') { e.preventDefault(); bajarNube(true); }
   });
   document.addEventListener('change', function (e) {
     if (!e.target || e.target.id !== 'archivo-respaldo') return;
@@ -2469,6 +2540,7 @@
   cargarFotos();
   refrescar();
   pintarHistorial();
+  try { nubeArranque(); } catch (e) {}
   ir('v-home');
 })();
 </script>
