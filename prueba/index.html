@@ -1,6 +1,29 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+<script>
+/* Recuperacion automatica: si el telefono no tiene datos, carga lo rescatado de las capturas del 10/12/2026.
+   No toca nada si ya hay productos o compras cargadas, y no vuelve a cargar nunca mas (deja una marca). */
+(function () {
+  try {
+    var FLAG = 'precios_chino_seed_rec';
+    if (localStorage.getItem(FLAG)) return;
+    var K_PROD = 'precios_chino_v2';
+    var K_HIST = 'precios_chino_historial';
+    var PRODS = [{"codigo": "7791473000019", "nombre": "Bon Mase Pionono", "presentacion": "", "precios": {"chino": 2700, "mily": null, "chela": null}, "foto": "", "created": "2026-12-10T20:00:00-03:00", "updated": "2026-12-10T20:00:00-03:00"}, {"codigo": "7790742011701", "nombre": "La Serenísima Crema clásica para batir", "presentacion": "200 ml", "precios": {"chino": 3000, "mily": null, "chela": null}, "foto": "", "created": "2026-12-10T20:00:00-03:00", "updated": "2026-12-10T20:00:00-03:00"}];
+    var HIST = [{"id": "rec-1", "fecha": "2026-12-10T20:32:00-03:00", "estado": "pagado", "total": 12900, "cant": 5, "items": [{"codigo": "7791473000019", "nombre": "Bon Mase Pionono", "presentacion": "", "precio": 2700, "cant": 2, "subtotal": 5400}, {"codigo": "7790742011701", "nombre": "La Serenísima Crema clásica para batir", "presentacion": "200 ml", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-GEL", "nombre": "Gelatina", "presentacion": "40 g", "precio": 1500, "cant": 1, "subtotal": 1500}, {"codigo": "SC-DUR", "nombre": "Duraznos en mitades S/P", "presentacion": "820 g", "precio": 3000, "cant": 1, "subtotal": 3000}]}, {"id": "rec-2", "fecha": "2026-12-10T20:34:00-03:00", "estado": "pagado", "total": 14400, "cant": 6, "items": [{"codigo": "7791473000019", "nombre": "Bon Mase Pionono", "presentacion": "", "precio": 2700, "cant": 2, "subtotal": 5400}, {"codigo": "7790742011701", "nombre": "La Serenísima Crema clásica para batir", "presentacion": "200 ml", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-GEL", "nombre": "Gelatina", "presentacion": "40 g", "precio": 1500, "cant": 1, "subtotal": 1500}, {"codigo": "SC-DUR", "nombre": "Duraznos en mitades S/P", "presentacion": "820 g", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-KNO", "nombre": "Knorr Caldo de verduras", "presentacion": "57 g", "precio": 1500, "cant": 1, "subtotal": 1500}]}, {"id": "rec-3", "fecha": "2026-12-10T20:53:00-03:00", "estado": "pagado", "total": 20400, "cant": 9, "items": [{"codigo": "7791473000019", "nombre": "Bon Mase Pionono", "presentacion": "", "precio": 2700, "cant": 2, "subtotal": 5400}, {"codigo": "7790742011701", "nombre": "La Serenísima Crema clásica para batir", "presentacion": "200 ml", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-GEL", "nombre": "Gelatina", "presentacion": "40 g", "precio": 1500, "cant": 2, "subtotal": 3000}, {"codigo": "SC-DUR", "nombre": "Duraznos en mitades S/P", "presentacion": "820 g", "precio": 3000, "cant": 1, "subtotal": 3000}, {"codigo": "SC-KNO", "nombre": "Knorr Caldo de verduras", "presentacion": "57 g", "precio": 1500, "cant": 1, "subtotal": 1500}, {"codigo": "SC-CHA", "nombre": "Chanita Rollos de Cocina", "presentacion": "3 u", "precio": 1500, "cant": 1, "subtotal": 1500}, {"codigo": "SC-TE", "nombre": "Hills Green Té Negro", "presentacion": "50 u", "precio": 3000, "cant": 1, "subtotal": 3000}]}];
+    var prod = [], hist = [];
+    try { prod = JSON.parse(localStorage.getItem(K_PROD) || '[]') || []; } catch (e) {}
+    try { hist = JSON.parse(localStorage.getItem(K_HIST) || '[]') || []; } catch (e) {}
+    if (!Array.isArray(prod)) prod = [];
+    if (!Array.isArray(hist)) hist = [];
+    if (!prod.length) localStorage.setItem(K_PROD, JSON.stringify(PRODS));
+    if (!hist.length) localStorage.setItem(K_HIST, JSON.stringify(HIST));
+    localStorage.setItem(FLAG, '1');
+  } catch (e) {}
+})();
+</script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080d18">
@@ -8,7 +31,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-14-v15-importar-siempre">
+<meta name="app-version" content="chino-2026-12-14-v16-recuperacion-automatica">
 <script>
 (function () {
   try {
@@ -873,7 +896,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-14-v15-importar-siempre';
+  var VERSION = 'chino-2026-12-14-v16-recuperacion-automatica';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
