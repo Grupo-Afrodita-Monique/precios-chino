@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-13-v14-proteccion-datos">
+<meta name="app-version" content="chino-2026-12-14-v15-importar-siempre">
 <script>
 (function () {
   try {
@@ -873,7 +873,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-13-v14-proteccion-datos';
+  var VERSION = 'chino-2026-12-14-v15-importar-siempre';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1241,6 +1241,10 @@
           '<div class="empty-ic">🧾</div>' +
           '<div class="empty-t">Todavía no hay compras</div>' +
           '<div class="empty-s">Cuando pases por caja tocá <b>Pagado</b><br>y la compra queda guardada acá.</div>' +
+        '</div>' +
+        '<div class="hist-acciones" style="margin-top:12px">' +
+          '<button class="btn-link" id="btn-exportar-hist">⬇️ Exportar respaldo</button>' +
+          '<button class="btn-link" id="btn-importar-hist">⬆️ Importar respaldo</button>' +
         '</div>';
       return;
     }
