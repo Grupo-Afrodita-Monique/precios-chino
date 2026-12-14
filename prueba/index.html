@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-12-v12-camara-rapida">
+<meta name="app-version" content="chino-2026-12-13-v13-historial-fusion">
 <script>
 (function () {
   try {
@@ -850,6 +850,7 @@
 </div>
 
 <!-- ============ ESCÁNER ============ -->
+<input type="file" id="archivo-respaldo" accept="application/json,.json" style="display:none">
 <div id="scanner-wrap">
   <div id="reader"></div>
   <div id="scanner-bar"><button id="btn-cerrar-scanner">Cerrar</button></div>
@@ -872,7 +873,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-12-v12-camara-rapida';
+  var VERSION = 'chino-2026-12-13-v13-historial-fusion';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -993,9 +994,32 @@
       return c && c.fecha && Array.isArray(c.items) && c.items.length;
     });
   }
-  function guardarHistorial() {
+  // escribe tal cual: se usa cuando se borra algo a proposito
+  function guardarHistorialPlano() {
     try { localStorage.setItem(CLAVE_HIST, JSON.stringify(historial)); }
     catch (e) { avisar('No se pudo guardar la compra', 2600); }
+  }
+  // guarda fusionando con lo que ya hay en el telefono, asi dos ventanas no se pisan
+  function guardarHistorial() {
+    var guardado = [];
+    try { guardado = JSON.parse(localStorage.getItem(CLAVE_HIST) || '[]') || []; } catch (e) { guardado = []; }
+    if (!Array.isArray(guardado)) guardado = [];
+    var mapa = {};
+    // primero lo que tengo en memoria (mis cambios) y despues lo guardado por otra ventana
+    historial.concat(guardado).forEach(function (c) {
+      if (c && c.id && c.fecha && Array.isArray(c.items) && c.items.length) {
+        if (!mapa[c.id]) mapa[c.id] = c;
+      }
+    });
+    historial = Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) {
+      return String(b.fecha).localeCompare(String(a.fecha));
+    });
+    try { localStorage.setItem(CLAVE_HIST, JSON.stringify(historial)); }
+    catch (e) { avisar('No se pudo guardar la compra', 2600); }
+  }
+  function sincronizarHistorial() {
+    cargarHistorial();
+    pintarHistorial();
   }
   function gastoHistorial() {
     return historial.reduce(function (a, c) { return a + (Number(c.total) || 0); }, 0);
@@ -1060,7 +1084,7 @@
     guardarSuma();
     historial = historial.filter(function (x) { return x.id !== id; });
     delete histAbiertos[id];
-    guardarHistorial();
+    guardarHistorialPlano();
     refrescar();
     pintarHistorial();
     ir('v-suma');
@@ -1077,6 +1101,66 @@
     avisar('Marcada como pagada');
   }
 
+  // ---------- respaldo del historial ----------
+  function exportarRespaldo() {
+    var datos = {
+      app: 'precios-del-chino',
+      version: 1,
+      fecha: new Date().toISOString(),
+      productos: productos,
+      historial: historial
+    };
+    try {
+      var blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var hoy = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = 'precios-chino-respaldo-' + hoy + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      avisar('Respaldo exportado');
+    } catch (e) { avisar('No se pudo exportar', 2600); }
+  }
+  function importarRespaldo(texto) {
+    var datos = null;
+    try { datos = JSON.parse(texto); } catch (e) { avisar('El archivo no es un respaldo válido', 3000); return; }
+    if (!datos || typeof datos !== 'object') { avisar('El archivo no es un respaldo válido', 3000); return; }
+    var prods = Array.isArray(datos.productos) ? datos.productos : [];
+    var hist = Array.isArray(datos.historial) ? datos.historial : [];
+    var sumados = 0, compras = 0;
+    prods.forEach(function (p) {
+      if (!p || !p.codigo) return;
+      var existe = porCodigo(p.codigo);
+      if (!existe) {
+        productos.push({
+          codigo: String(p.codigo), nombre: p.nombre || '', presentacion: p.presentacion || '',
+          precios: p.precios || { chino: null, mily: null, chela: null },
+          foto: p.foto || '', created: p.created || new Date().toISOString(), updated: p.updated || new Date().toISOString()
+        });
+        sumados++;
+      }
+    });
+    guardarTodo();
+    var mapa = {};
+    historial.concat(hist).forEach(function (c) {
+      if (c && c.id && c.fecha && Array.isArray(c.items) && c.items.length && !mapa[c.id]) { mapa[c.id] = c; compras++; }
+    });
+    historial = Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) {
+      return String(b.fecha).localeCompare(String(a.fecha));
+    });
+    guardarHistorialPlano();
+    refrescar();
+    pintarHistorial();
+    avisar('Respaldo importado: ' + sumados + ' productos y ' + historial.length + ' compras');
+  }
+  function elegirRespaldo() {
+    var input = document.getElementById('archivo-respaldo');
+    if (input) { input.value = ''; input.click(); }
+  }
+
   function borrarCompra(id) {
     var c = null;
     for (var i = 0; i < historial.length; i++) if (historial[i].id === id) c = historial[i];
@@ -1084,7 +1168,7 @@
     if (!confirm('¿Borrar la compra del ' + fechaCorta(c.fecha) + ' por ' + plata(c.total) + '?')) return;
     historial = historial.filter(function (x) { return x.id !== id; });
     delete histAbiertos[id];
-    guardarHistorial();
+    guardarHistorialPlano();
     pintarHistorial();
     avisar('Compra borrada');
   }
@@ -1094,7 +1178,7 @@
     if (!confirm('¿Borrar todo el historial de compras? No se puede deshacer.')) return;
     historial = [];
     histAbiertos = {};
-    guardarHistorial();
+    guardarHistorialPlano();
     pintarHistorial();
     avisar('Historial borrado');
   }
@@ -1184,6 +1268,10 @@
       '</div>';
     });
 
+    html += '<div class="hist-acciones" style="margin-top:12px">' +
+      '<button class="btn-link" id="btn-exportar-hist">⬇️ Exportar respaldo</button>' +
+      '<button class="btn-link" id="btn-importar-hist">⬆️ Importar respaldo</button>' +
+    '</div>';
     html += '<button class="btn-link hist-limpiar" id="btn-borrar-hist">Borrar todo el historial</button>';
     cont.innerHTML = html;
 
@@ -2261,6 +2349,26 @@
     document.getElementById('res-comparar').innerHTML = '';
     renderListaComparar(e.target.value);
   };
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t) return;
+    if (t.id === 'btn-exportar-hist') { e.preventDefault(); exportarRespaldo(); }
+    if (t.id === 'btn-importar-hist') { e.preventDefault(); elegirRespaldo(); }
+  });
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.id !== 'archivo-respaldo') return;
+    var archivo = e.target.files && e.target.files[0];
+    if (!archivo) return;
+    var lector = new FileReader();
+    lector.onload = function () { importarRespaldo(String(lector.result || '')); };
+    lector.readAsText(archivo);
+  });
+  // al volver a la app, se relee lo que haya guardado otra ventana
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || escaneando) return;
+    sincronizarHistorial();
+  });
+
   document.getElementById('btn-vaciar').onclick = function () {
     if (confirm('¿Vaciar el carrito y arrancar de cero?')) vaciarSuma(true);
   };
