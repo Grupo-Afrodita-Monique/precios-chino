@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-13-v13-historial-fusion">
+<meta name="app-version" content="chino-2026-12-13-v14-proteccion-datos">
 <script>
 (function () {
   try {
@@ -873,11 +873,12 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-13-v13-historial-fusion';
+  var VERSION = 'chino-2026-12-13-v14-proteccion-datos';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
   var CLAVE_HIST = 'precios_chino_historial';
+  var CLAVE_RESPALDO = 'precios_chino_respaldo_auto';
   var TIENDAS = [
     { id: 'chino', nombre: 'Chino' },
     { id: 'mily', nombre: 'Mily' },
@@ -918,12 +919,38 @@
       if (productos.length) guardarTodo();
     }
     if (!Array.isArray(productos)) productos = [];
+    // si la lista quedó vacía pero hay copia de seguridad, la recupero sola
+    if (!productos.length) {
+      var copia = null;
+      try { copia = JSON.parse(localStorage.getItem(CLAVE_RESPALDO) || '[]'); } catch (e) { copia = null; }
+      if (Array.isArray(copia) && copia.length) {
+        productos = copia;
+        try { localStorage.setItem(CLAVE, JSON.stringify(productos)); } catch (e) {}
+      }
+    }
     cargarSuma();
     cargarHistorial();
   }
-  function guardarTodo() {
+  // escribe tal cual: se usa solo cuando se borra un producto a proposito
+  function guardarTodoPlano() {
     try { localStorage.setItem(CLAVE, JSON.stringify(productos)); return true; }
     catch (e) { avisar('No se pudo guardar en el teléfono', 3000); return false; }
+  }
+  // guarda fusionando: una ventana abierta con datos viejos ya no puede borrar los de otra
+  function guardarTodo() {
+    var guardado = [];
+    try { guardado = JSON.parse(localStorage.getItem(CLAVE) || '[]') || []; } catch (e) { guardado = []; }
+    if (!Array.isArray(guardado)) guardado = [];
+    var mapa = {};
+    productos.concat(guardado).forEach(function (p) {
+      if (p && p.codigo && !mapa[String(p.codigo)]) mapa[String(p.codigo)] = p;
+    });
+    productos = Object.keys(mapa).map(function (k) { return mapa[k]; });
+    try {
+      localStorage.setItem(CLAVE, JSON.stringify(productos));
+      localStorage.setItem(CLAVE_RESPALDO, JSON.stringify(productos));   // copia de seguridad
+      return true;
+    } catch (e) { avisar('No se pudo guardar en el teléfono', 3000); return false; }
   }
   function num(v) {
     if (v === null || v === undefined || v === '') return null;
@@ -2269,7 +2296,8 @@
     productos = productos.filter(function (x) { return x.codigo !== borrado; });
     suma = suma.filter(function (x) { return x.codigo !== borrado; });
     guardarSuma();
-    if (guardarTodo()) {
+    if (guardarTodoPlano()) {
+      try { localStorage.setItem(CLAVE_RESPALDO, JSON.stringify(productos)); } catch (e) {}
       avisar('Borrado');
       refrescar();
       mostrarListaEditar();
@@ -2367,6 +2395,16 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible' || escaneando) return;
     sincronizarHistorial();
+    var antes = productos.length;
+    var guardado = [];
+    try { guardado = JSON.parse(localStorage.getItem(CLAVE) || '[]') || []; } catch (e) { guardado = []; }
+    if (Array.isArray(guardado) && guardado.length > antes) {
+      productos = guardado;
+      refrescar();
+      if (document.getElementById('editar-lista') && !document.getElementById('editar-lista').classList.contains('oculto')) {
+        renderLista(document.getElementById('buscar').value);
+      }
+    }
   });
 
   document.getElementById('btn-vaciar').onclick = function () {
