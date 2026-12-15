@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-14-v18-codigos-de-barras">
+<meta name="app-version" content="chino-2026-12-15-v19-bienvenida-y-miniaturas">
 <script>
 (function () {
   try {
@@ -170,6 +170,11 @@
   .barcode { background: #fff; border-radius: 14px; padding: 10px 12px 8px; margin-top: 14px;
              display: flex; flex-direction: column; align-items: center; gap: 5px; }
   .barcode svg { width: 100%; height: auto; max-height: 88px; display: block; }
+  .barcode-mini { background: #fff; border-radius: 8px; padding: 4px 6px 2px; margin-top: 6px;
+    display: inline-block; max-width: 100%; }
+  .barcode-mini svg { display: block; height: 26px; width: auto; max-width: 100%; }
+  .barcode-mini .txt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .64rem;
+    letter-spacing: .04em; color: #4b5563; margin-top: 2px; text-align: center; }
   .barcode .txt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .82rem;
                   color: #0b1220; letter-spacing: .14em; font-weight: 700; }
   .precios-guardados { margin-top: 16px; }
@@ -577,7 +582,7 @@
 </div>
 <script>
 (function () {
-  var SEGUNDOS = 5;
+  var SEGUNDOS = 3;
   var sp = document.getElementById('splash');
   if (!sp) return;
   var barra = document.getElementById('sp-barra');
@@ -608,12 +613,12 @@
   window.addEventListener('resize', ajustarHola);
   window.addEventListener('orientationchange', function () { setTimeout(ajustarHola, 150); });
 
-  // A los 5 segundos no entra solo: se habilita el boton redondo "Ingresar"
+  // A los 3 segundos entra sola. El boton "Ingresar" sirve para pasar antes.
   var boton = document.getElementById('sp-entrar');
-  var habilitado = false;
+  var habilitado = true;
   var reloj = setTimeout(function () {
-    habilitado = true;
     sp.classList.add('listo');
+    entrar();
   }, SEGUNDOS * 1000);
 
   function tocarBoton(e) {
@@ -875,7 +880,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-14-v18-codigos-de-barras';
+  var VERSION = 'chino-2026-12-15-v19-bienvenida-y-miniaturas';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -2047,13 +2052,21 @@
       var svg = svgs[i];
       if (svg.getAttribute('data-pintado')) continue;
       try {
+        var alto = parseInt(svg.getAttribute('data-h') || '70', 10) || 70;
+        var ancho = parseFloat(svg.getAttribute('data-w') || '1.6') || 1.6;
         JsBarcode(svg, svg.getAttribute('data-bc'), {
-          format: 'CODE128', displayValue: false, height: 70, width: 1.6,
+          format: 'CODE128', displayValue: false, height: alto, width: ancho,
           margin: 0, lineColor: '#0b1220', background: '#ffffff'
         });
         svg.setAttribute('data-pintado', '1');
       } catch (e) {}
     }
+  }
+  function bloqueBarcodeMini(codigo) {
+    return '<div class="barcode-mini">' +
+      '<svg data-bc="' + escapar(codigo) + '" data-h="26" data-w="1"></svg>' +
+      '<div class="txt">' + escapar(codigo) + '</div>' +
+      '</div>';
   }
   function bloqueBarcode(codigo) {
     return '<div class="barcode">' +
@@ -2174,7 +2187,8 @@
       izq.className = 'item-con-foto';
       izq.innerHTML = bloqueFoto(p, 'foto-edit') +
                       '<div><div class="nombre" style="font-size:.93rem">' + escapar(p.nombre) + '</div>' +
-                      '<div class="meta">' + escapar(p.presentacion || '') + ' · ' + escapar(p.codigo) + '</div></div>';
+                      '<div class="meta">' + escapar(p.presentacion || '') + '</div>' +
+                      bloqueBarcodeMini(p.codigo) + '</div>';
       var der = document.createElement('div');
       der.className = 'p';
       der.textContent = plata(p.precios.chino);
@@ -2189,6 +2203,7 @@
     });
     cont.innerHTML = '';
     cont.appendChild(card);
+    pintarBarcode();
   }
 
   function pintarComparar(codigo) {
@@ -2277,7 +2292,8 @@
       izq.className = 'item-con-foto';
       izq.innerHTML = bloqueFoto(p, 'foto-edit') +
                       '<div><div class="nombre" style="font-size:.93rem">' + escapar(p.nombre) + '</div>' +
-                      '<div class="meta">' + escapar(p.presentacion || '') + ' · ' + escapar(p.codigo) + '</div></div>';
+                      '<div class="meta">' + escapar(p.presentacion || '') + '</div>' +
+                      bloqueBarcodeMini(p.codigo) + '</div>';
       var der = document.createElement('div');
       der.className = 'p';
       der.textContent = plata(p.precios.chino);
@@ -2288,6 +2304,7 @@
     });
     cont.innerHTML = '';
     cont.appendChild(card);
+    pintarBarcode();
   }
 
   function abrirFormulario(codigo, existente) {
