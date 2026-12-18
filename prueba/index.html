@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-17-v21-logo-supermarket">
+<meta name="app-version" content="chino-2026-12-18-v22-banner-horarios">
 <script>
 (function () {
   try {
@@ -564,9 +564,40 @@
     #splash .sp-foto, .sp-hola { animation: none !important; }
     #splash.listo .sp-round::after { animation: none !important; }
   }
+  /* ===== banner de horarios ===== */
+  .banner-horarios{
+    position: sticky; top: 0; z-index: 40;
+    background: linear-gradient(180deg, #0b1220, #101b2e);
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px) * 0);
+    margin: 0 0 12px;
+    box-shadow: 0 6px 18px rgba(2,6,23,.28);
+  }
+  .bh-tit{
+    display: flex; align-items: center; gap: 6px;
+    font-size: .66rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+    color: #94a3b8; margin-bottom: 6px;
+  }
+  .bh-fila{
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 9px; border-radius: 10px; margin-bottom: 4px;
+    background: rgba(255,255,255,.04);
+    font-size: .82rem; line-height: 1.2;
+  }
+  .bh-fila:last-child{ margin-bottom: 0 }
+  .bh-fila.ab{ border-left: 3px solid #22c55e }
+  .bh-fila.ce{ border-left: 3px solid #f59e0b }
+  .bh-nom{ font-weight: 800; color: #f1f5f9; white-space: nowrap }
+  .bh-est{ flex: 1; text-align: right; color: #cbd5e1; font-variant-numeric: tabular-nums }
+  .bh-fila.ab .bh-est{ color: #86efac }
+  .bh-fila.ce .bh-est{ color: #fcd34d }
+  .bh-dot{ width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18) }
+  .bh-fila.ce .bh-dot{ background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.18) }
 </style>
 </head>
 <body>
+
+<div class="banner-horarios" id="banner-horarios"></div>
 
 <!-- ============ PRESENTACIÓN DE BIENVENIDA ============ -->
 <div id="splash" role="dialog" aria-label="Bienvenido">
@@ -880,7 +911,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-17-v21-logo-supermarket';
+  var VERSION = 'chino-2026-12-18-v22-banner-horarios';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -2563,6 +2594,137 @@
   try { nubeArranque(); } catch (e) {}
   ir('v-home');
 })();
+</script>
+<script>
+(function () {
+  'use strict';
+
+  // minutos desde las 00:00
+  var HORARIOS = {
+    chino: {
+      nombre: 'El Chino', icono: '🏪',
+      semana: [[510, 840], [990, 1290]],     // 08:30-14:00 y 16:30-21:30
+      domingo: [[570, 840], [1020, 1260]],   // 09:30-14:00 y 17:00-21:00
+      feriadosComoDomingo: true,
+      cerradoDias: []
+    },
+    mily: {
+      nombre: 'Mily', icono: '🛍️',
+      semana: [[480, 806], [990, 1260]],     // 08:00-13:26 y 16:30-21:00
+      domingo: [[480, 780]],                 // 08:00-13:00
+      feriadosComoDomingo: false,
+      cerradoDias: []
+    },
+    chela: {
+      nombre: 'Chela', icono: '🧺',
+      semana: [[600, 840], [1035, 1320]],    // 10:00-14:00 y 17:15-22:00
+      domingo: [[600, 840], [1035, 1320]],
+      feriadosComoDomingo: false,
+      cerradoDias: [2]                       // martes cerrado
+    }
+  };
+
+  // feriados nacionales (fijos y los principales trasladables)
+  var FERIADOS = {
+    '2026-01-01': 1, '2026-02-16': 1, '2026-02-17': 1, '2026-03-24': 1, '2026-04-02': 1,
+    '2026-04-03': 1, '2026-05-01': 1, '2026-05-25': 1, '2026-06-15': 1, '2026-06-20': 1,
+    '2026-07-09': 1, '2026-08-17': 1, '2026-10-12': 1, '2026-11-23': 1, '2026-12-08': 1,
+    '2026-12-25': 1,
+    '2027-01-01': 1, '2027-02-08': 1, '2027-02-09': 1, '2027-03-24': 1, '2027-03-26': 1,
+    '2027-04-02': 1, '2027-05-01': 1, '2027-05-25': 1, '2027-06-20': 1, '2027-06-21': 1,
+    '2027-07-09': 1, '2027-08-16': 1, '2027-10-11': 1, '2027-11-22': 1, '2027-12-08': 1,
+    '2027-12-25': 1
+  };
+
+  var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var ORDEN = ['chino', 'mily', 'chela'];
+
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+  function clave(d) { return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()); }
+
+  function intervalosDe(t, fecha) {
+    var dia = fecha.getDay();
+    if (t.cerradoDias && t.cerradoDias.indexOf(dia) >= 0) return [];
+    if (dia === 0) return t.domingo;
+    if (t.feriadosComoDomingo && FERIADOS[clave(fecha)]) return t.domingo;
+    return t.semana;
+  }
+
+  function estadoDe(t, ahora) {
+    var min = ahora.getHours() * 60 + ahora.getMinutes() + ahora.getSeconds() / 60;
+    var hoy = intervalosDe(t, ahora);
+    for (var i = 0; i < hoy.length; i++) {
+      if (min >= hoy[i][0] && min < hoy[i][1]) {
+        return { abierto: true, faltan: hoy[i][1] - min, desde: hoy[i][0], hasta: hoy[i][1], dias: 0 };
+      }
+    }
+    for (var d = 0; d < 8; d++) {
+      var f = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + d, 12, 0, 0);
+      var ints = intervalosDe(t, f);
+      for (var j = 0; j < ints.length; j++) {
+        var ini = ints[j][0];
+        if (d === 0 && ini <= min) continue;
+        return { abierto: false, faltan: d * 1440 + ini - min, apertura: ini, hasta: ints[j][1], dias: d, diaNombre: DIAS[f.getDay()] };
+      }
+    }
+    return { abierto: false, faltan: null, dias: 0 };
+  }
+
+  function hhmm(min) { return dos(Math.floor(min / 60)) + ':' + dos(min % 60); }
+
+  function textoFalta(min) {
+    if (min === null || min === undefined) return 'sin horario';
+    var m = Math.max(0, Math.round(min));
+    var h = Math.floor(m / 60);
+    var mm = m % 60;
+    if (h <= 0) return mm + ' min';
+    return h + ' h ' + mm + ' min';
+  }
+
+  function textoFila(t, e) {
+    if (e.abierto) return 'Abierto · cierra en ' + textoFalta(e.faltan);
+    var cuando = '';
+    if (e.dias === 1) cuando = 'mañana ';
+    else if (e.dias > 1) cuando = 'el ' + e.diaNombre + ' ';
+    return 'Cerrado · abre ' + cuando + 'en ' + textoFalta(e.faltan);
+  }
+
+  function pintarBanner() {
+    var el = document.getElementById('banner-horarios');
+    if (!el) return;
+    var ahora = new Date();
+    var filas = ORDEN.map(function (k) {
+      var t = HORARIOS[k];
+      var e = estadoDe(t, ahora);
+      return '<div class="bh-fila ' + (e.abierto ? 'ab' : 'ce') + '">' +
+        '<span class="bh-dot"></span>' +
+        '<span class="bh-nom">' + t.icono + ' ' + t.nombre + '</span>' +
+        '<span class="bh-est">' + textoFila(t, e) + '</span>' +
+      '</div>';
+    }).join('');
+    el.innerHTML = '<div class="bh-tit"><span>⏰</span> Horarios de hoy</div>' + filas;
+  }
+
+  // para pruebas
+  window.__horarios = {
+    HORARIOS: HORARIOS,
+    estadoDe: estadoDe,
+    textoFalta: textoFalta,
+    textoFila: textoFila,
+    intervalosDe: intervalosDe
+  };
+
+  function arrancar() {
+    pintarBanner();
+    setInterval(pintarBanner, 10000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) pintarBanner();
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
+  else arrancar();
+})();
+
 </script>
 </body>
 </html>
