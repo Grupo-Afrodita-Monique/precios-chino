@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-20-v23-semaforo-horarios">
+<meta name="app-version" content="chino-2026-12-20-v24-amarillo-cierre">
 <script>
 (function () {
   try {
@@ -593,7 +593,8 @@
   .bh-fila.ce .bh-est{ color: #fcd34d }
   .bh-dot{ width: 12px; height: 12px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.20); flex: none; display: inline-block }
   .bh-fila.pa .bh-dot{ background: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.22) }
-  .bh-fila.am .bh-dot{ background: #facc15; box-shadow: 0 0 0 3px rgba(250,204,21,.24) }
+  .bh-fila.am .bh-dot{ background: #facc15; box-shadow: 0 0 0 3px rgba(250,204,21,.24); animation: bhParpadeo 1.1s ease-in-out infinite }
+  @keyframes bhParpadeo { 0%, 100% { opacity: 1 } 50% { opacity: .12 } }
   .bh-fila.ce .bh-dot{ background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.22) }
   .bh-fila.pa .bh-est{ color: #93c5fd }
   .bh-fila.am .bh-est{ color: #fde68a }
@@ -916,7 +917,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-20-v23-semaforo-horarios';
+  var VERSION = 'chino-2026-12-20-v24-amarillo-cierre';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -2659,7 +2660,7 @@
   function claseEstado(e) {
     if (!e) return 'ce';
     if (e.abierto || e.tipo === 'abierto') return 'ab';
-    if (e.tipo === 'abrir') return 'am';
+    if (e.tipo === 'porCerrar') return 'am';
     if (e.tipo === 'pausa') return 'pa';
     return 'ce';
   }
@@ -2669,7 +2670,9 @@
     var hoy = intervalosDe(t, ahora);
     for (var i = 0; i < hoy.length; i++) {
       if (min >= hoy[i][0] && min < hoy[i][1]) {
-        return { abierto: true, tipo: 'abierto', faltan: hoy[i][1] - min, desde: hoy[i][0], hasta: hoy[i][1], dias: 0 };
+        var faltaCierre = hoy[i][1] - min;
+        // amarillo parpadeante solo cuando falta 45 minutos o menos para cerrar
+        return { abierto: true, tipo: (faltaCierre <= 45 ? 'porCerrar' : 'abierto'), faltan: faltaCierre, desde: hoy[i][0], hasta: hoy[i][1], dias: 0 };
       }
     }
     for (var d = 0; d < 8; d++) {
@@ -2680,7 +2683,7 @@
         if (d === 0 && ini <= min) continue;
         var faltaTotal = d * 1440 + ini - min;
         // hoy abre mas tarde: amarillo si faltan 15 min o menos, azul si falta mas
-        var tipo = (d === 0) ? (faltaTotal <= 15 ? 'abrir' : 'pausa') : 'cerrado';
+        var tipo = (d === 0) ? 'pausa' : 'cerrado';   // cerrado hoy pero abre mas tarde = azul
         return { abierto: false, tipo: tipo, faltan: faltaTotal, apertura: ini, hasta: ints[j][1], dias: d, diaNombre: DIAS[f.getDay()] };
       }
     }
@@ -2699,7 +2702,7 @@
   }
 
   function textoFila(t, e) {
-    if (e.abierto) return 'Abierto · cierra en ' + textoFalta(e.faltan);
+    if (e.abierto) return (e.tipo === 'porCerrar' ? 'Cierra pronto · en ' + textoFalta(e.faltan) : 'Abierto · cierra en ' + textoFalta(e.faltan));
     var cuando = '';
     if (e.dias === 1) cuando = 'mañana ';
     else if (e.dias > 1) cuando = 'el ' + e.diaNombre + ' ';
