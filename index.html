@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-18-v22-banner-horarios">
+<meta name="app-version" content="chino-2026-12-20-v23-semaforo-horarios">
 <script>
 (function () {
   try {
@@ -591,8 +591,13 @@
   .bh-est{ flex: 1; text-align: right; color: #cbd5e1; font-variant-numeric: tabular-nums }
   .bh-fila.ab .bh-est{ color: #86efac }
   .bh-fila.ce .bh-est{ color: #fcd34d }
-  .bh-dot{ width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.18) }
-  .bh-fila.ce .bh-dot{ background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.18) }
+  .bh-dot{ width: 12px; height: 12px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.20); flex: none; display: inline-block }
+  .bh-fila.pa .bh-dot{ background: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.22) }
+  .bh-fila.am .bh-dot{ background: #facc15; box-shadow: 0 0 0 3px rgba(250,204,21,.24) }
+  .bh-fila.ce .bh-dot{ background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.22) }
+  .bh-fila.pa .bh-est{ color: #93c5fd }
+  .bh-fila.am .bh-est{ color: #fde68a }
+  .bh-fila.ce .bh-est{ color: #fca5a5 }
 </style>
 </head>
 <body>
@@ -911,7 +916,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-18-v22-banner-horarios';
+  var VERSION = 'chino-2026-12-20-v23-semaforo-horarios';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -2650,12 +2655,21 @@
     return t.semana;
   }
 
+  // clase del punto: verde abierto, azul cerrado momentaneo, amarillo por abrir, rojo no abre mas
+  function claseEstado(e) {
+    if (!e) return 'ce';
+    if (e.abierto || e.tipo === 'abierto') return 'ab';
+    if (e.tipo === 'abrir') return 'am';
+    if (e.tipo === 'pausa') return 'pa';
+    return 'ce';
+  }
+
   function estadoDe(t, ahora) {
     var min = ahora.getHours() * 60 + ahora.getMinutes() + ahora.getSeconds() / 60;
     var hoy = intervalosDe(t, ahora);
     for (var i = 0; i < hoy.length; i++) {
       if (min >= hoy[i][0] && min < hoy[i][1]) {
-        return { abierto: true, faltan: hoy[i][1] - min, desde: hoy[i][0], hasta: hoy[i][1], dias: 0 };
+        return { abierto: true, tipo: 'abierto', faltan: hoy[i][1] - min, desde: hoy[i][0], hasta: hoy[i][1], dias: 0 };
       }
     }
     for (var d = 0; d < 8; d++) {
@@ -2664,10 +2678,13 @@
       for (var j = 0; j < ints.length; j++) {
         var ini = ints[j][0];
         if (d === 0 && ini <= min) continue;
-        return { abierto: false, faltan: d * 1440 + ini - min, apertura: ini, hasta: ints[j][1], dias: d, diaNombre: DIAS[f.getDay()] };
+        var faltaTotal = d * 1440 + ini - min;
+        // hoy abre mas tarde: amarillo si faltan 15 min o menos, azul si falta mas
+        var tipo = (d === 0) ? (faltaTotal <= 15 ? 'abrir' : 'pausa') : 'cerrado';
+        return { abierto: false, tipo: tipo, faltan: faltaTotal, apertura: ini, hasta: ints[j][1], dias: d, diaNombre: DIAS[f.getDay()] };
       }
     }
-    return { abierto: false, faltan: null, dias: 0 };
+    return { abierto: false, tipo: 'cerrado', faltan: null, dias: 0 };
   }
 
   function hhmm(min) { return dos(Math.floor(min / 60)) + ':' + dos(min % 60); }
@@ -2696,7 +2713,7 @@
     var filas = ORDEN.map(function (k) {
       var t = HORARIOS[k];
       var e = estadoDe(t, ahora);
-      return '<div class="bh-fila ' + (e.abierto ? 'ab' : 'ce') + '">' +
+      return '<div class="bh-fila ' + claseEstado(e) + '">' +
         '<span class="bh-dot"></span>' +
         '<span class="bh-nom">' + t.icono + ' ' + t.nombre + '</span>' +
         '<span class="bh-est">' + textoFila(t, e) + '</span>' +
