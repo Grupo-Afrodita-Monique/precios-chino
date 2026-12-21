@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-21-v29-distancia">
+<meta name="app-version" content="chino-2026-12-21-v31-top3-baratos">
 <script>
 (function () {
   try {
@@ -279,7 +279,8 @@
   .borrar-linea { width: 100%; padding: 13px; font-size: .84rem; margin-top: 12px; border-radius: 14px; }
 
   /* ---------- comparar ---------- */
-  .comparativa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 16px; }
+  .comparativa { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 9px; margin-top: 16px; }
+  .f-barrio-tit { font-size: .66rem; font-weight: 850; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 18px 0 4px; }
   .tienda {
     background: #0d1729; border: 1px solid var(--line); border-radius: 17px;
     padding: 14px 8px; text-align: center;
@@ -812,6 +813,7 @@
     <input type="number" id="f-mily" inputmode="decimal" placeholder="Opcional">
     <label>Precio en Chela</label>
     <input type="number" id="f-chela" inputmode="decimal" placeholder="Opcional">
+    <div id="f-barrio"></div>
     <div class="fila">
       <button class="btn btn-sec" id="btn-cancelar">Cancelar</button>
       <button class="btn btn-ok" id="btn-guardar">Guardar</button>
@@ -928,7 +930,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-21-v29-distancia';
+  var VERSION = 'chino-2026-12-21-v31-top3-baratos';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -939,6 +941,17 @@
     { id: 'mily', nombre: 'Mily' },
     { id: 'chela', nombre: 'Chela' }
   ];
+  // v30: a las tres de siempre se le suman los negocios cargados en la pestaña Negocios
+  function tiendasTodas() {
+    var lista = TIENDAS.slice();
+    try {
+      var nb = (window.__negocios && window.__negocios.tiendas) ? window.__negocios.tiendas() : [];
+      nb.forEach(function (t) {
+        if (!lista.some(function (x) { return x.id === t.id; })) lista.push(t);
+      });
+    } catch (e) {}
+    return lista;
+  }
   var productos = [];
   var suma = [];              // [{ codigo, cant }]
   var historial = [];         // compras ya pagadas
@@ -2127,29 +2140,52 @@
       '<div class="txt">' + escapar(codigo) + '</div>' +
       '</div>';
   }
-  // todos los precios guardados, con el color de la comparación
-  function celdasPrecios(p) {
-    var validos = [];
-    TIENDAS.forEach(function (t) { if (precioValido(p.precios[t.id])) validos.push(p.precios[t.id]); });
-    var minV = validos.length ? Math.min.apply(null, validos) : null;
-    var maxV = validos.length ? Math.max.apply(null, validos) : null;
-    var hayVariedad = validos.length > 1 && maxV > minV;
-    var celdas = TIENDAS.map(function (t) {
-      var v = p.precios[t.id];
-      var tiene = precioValido(v);
-      var clase = '', tag = '';
-      if (tiene) {
-        if (!hayVariedad || v === minV) { clase = ' mejor'; tag = '<div class="tag">MÁS BARATO</div>'; }
-        else if (v === maxV) { clase = ' caro'; tag = '<div class="tag">MÁS CARO</div>'; }
-        else { clase = ' medio'; tag = '<div class="tag">PRECIO MEDIO</div>'; }
-      }
-      return '<div class="tienda' + clase + '">' +
-        '<div class="n">' + t.nombre + '</div>' +
-        '<div class="v' + (tiene ? '' : ' sin') + '">' + plata(v) + '</div>' + tag +
+  // v31: comparación entre TODOS los lugares (Chino, Mily, Chela y los negocios del barrio).
+  // Se ordenan de menor a mayor y se muestran solo los 3 más baratos, marcando el puesto.
+  function rankingPrecios(p) {
+    var filas = [];
+    tiendasTodas().forEach(function (t) {
+      var v = (p && p.precios) ? p.precios[t.id] : null;
+      if (precioValido(v)) filas.push({ tienda: t, precio: Number(v) });
+    });
+    filas.sort(function (a, b) { return a.precio - b.precio; });
+    var tres = filas.slice(0, 3);
+    // se marca por precio, no por posición, para que los empates queden bien
+    var pMin = tres.length ? tres[0].precio : null;
+    var pMax = tres.length ? tres[tres.length - 1].precio : null;
+    tres.forEach(function (f) {
+      if (f.precio === pMin && f.precio === pMax) { f.clase = ' mejor'; f.tag = 'MISMO PRECIO'; }
+      else if (f.precio === pMin) { f.clase = ' mejor'; f.tag = 'MÁS BARATO'; }
+      else if (f.precio === pMax) { f.clase = ' caro'; f.tag = 'MÁS CARO'; }
+      else { f.clase = ' medio'; f.tag = 'PRECIO MEDIO'; }
+    });
+    return { filas: tres, total: filas.length, resto: filas.length - tres.length };
+  }
+  function celdasRanking(p, titulo) {
+    var r = rankingPrecios(p);
+    if (!r.filas.length) {
+      return '<div class="precios-guardados"><div class="titulo">' + (titulo || 'Precios guardados') + '</div>' +
+             '<div class="hint" style="text-align:left">Sin precios cargados todavía.</div></div>';
+    }
+    var celdas = r.filas.map(function (f) {
+      var t = f.tienda;
+      return '<div class="tienda' + f.clase + '">' +
+        '<div class="n">' + (t.emoji ? t.emoji + ' ' : '') + escapar(t.nombre) + '</div>' +
+        '<div class="v">' + plata(f.precio) + '</div>' +
+        '<div class="tag">' + f.tag + '</div>' +
         '</div>';
     }).join('');
-    return '<div class="precios-guardados"><div class="titulo">Precios guardados</div>' +
-           '<div class="comparativa">' + celdas + '</div></div>';
+    var pie = r.total > 1
+      ? '<div class="meta">' + (r.total > 3 ? 'Los 3 más baratos de ' + r.total + ' lugares' : 'Comparando ' + r.total + ' lugares') +
+        (r.resto > 0 ? ' · ' + r.resto + ' más caro' + (r.resto > 1 ? 's' : '') + ' no se muestra' + (r.resto > 1 ? 'n' : '') : '') + '</div>'
+      : '';
+    return '<div class="precios-guardados"><div class="titulo">' + (titulo || 'Precios guardados') + '</div>' +
+           '<div class="comparativa">' + celdas + '</div>' + pie + '</div>';
+  }
+
+  // todos los precios guardados, con el color de la comparación
+  function celdasPrecios(p) {
+    return celdasRanking(p, 'Precios guardados');
   }
 
   function pintarEscanear(codigo, sumarAuto) {
@@ -2279,37 +2315,13 @@
 
   function pintarCompararProducto(p) {
     var cont = document.getElementById('res-comparar');
-    // cuál es el más barato
-    // coloreo por posición: verde el más bajo, amarillo el medio, rojo el más alto
-    var validos = [];
-    TIENDAS.forEach(function (t) { if (precioValido(p.precios[t.id])) validos.push(p.precios[t.id]); });
-    var minV = validos.length ? Math.min.apply(null, validos) : null;
-    var maxV = validos.length ? Math.max.apply(null, validos) : null;
-    var hayVariedad = validos.length > 1 && maxV > minV;
-
-    var celdas = TIENDAS.map(function (t) {
-      var v = p.precios[t.id];
-      var tiene = precioValido(v);
-      var clase = '', tag = '';
-      if (tiene) {
-        if (!hayVariedad) { clase = ' mejor'; tag = '<div class="tag">MÁS BARATO</div>'; }
-        else if (v === minV) { clase = ' mejor'; tag = '<div class="tag">MÁS BARATO</div>'; }
-        else if (v === maxV) { clase = ' caro'; tag = '<div class="tag">MÁS CARO</div>'; }
-        else { clase = ' medio'; tag = '<div class="tag">PRECIO MEDIO</div>'; }
-      }
-      return '<div class="tienda' + clase + '">' +
-        '<div class="n">' + t.nombre + '</div>' +
-        '<div class="v' + (tiene ? '' : ' sin') + '">' + plata(v) + '</div>' + tag +
-        '</div>';
-    }).join('');
-
     cont.innerHTML =
       '<div class="card">' +
         bloqueFoto(p, 'foto-comp') +
         '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
         '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + '</div>' +
         bloqueBarcode(p.codigo) +
-        '<div class="comparativa">' + celdas + '</div>' +
+        celdasRanking(p, 'Los 3 más baratos') +
       '</div>';
     pintarBarcode();
     buscarFoto(p);
@@ -2360,6 +2372,22 @@
     pintarBarcode();
   }
 
+  // v30: un campo de precio por cada negocio del barrio cargado
+  function pintarCamposBarrio(existente) {
+    var cont = document.getElementById('f-barrio');
+    if (!cont) return;
+    var extra = tiendasTodas().filter(function (t) { return String(t.id).indexOf('nb_') === 0; });
+    if (!extra.length) {
+      cont.innerHTML = '<div class="hint" style="text-align:left;margin-top:14px">Para cargar precios de otros negocios, agregalos primero en la pestaña 🏪 Negocios.</div>';
+      return;
+    }
+    cont.innerHTML = '<div class="f-barrio-tit">Negocios del barrio</div>' + extra.map(function (t) {
+      var v = (existente && existente.precios && existente.precios[t.id] != null) ? existente.precios[t.id] : '';
+      return '<label>' + (t.emoji || '🏪') + ' Precio en ' + escapar(t.nombre) + '</label>' +
+        '<input type="number" inputmode="decimal" data-tienda="' + escapar(t.id) + '" placeholder="Opcional" value="' + escapar(v) + '">';
+    }).join('');
+  }
+
   function abrirFormulario(codigo, existente) {
     document.getElementById('editar-lista').classList.add('oculto');
     document.getElementById('editar-form').classList.remove('oculto');
@@ -2373,6 +2401,7 @@
     document.getElementById('f-chino').value = (existente && existente.precios.chino !== null) ? existente.precios.chino : '';
     document.getElementById('f-mily').value = (existente && existente.precios.mily !== null) ? existente.precios.mily : '';
     document.getElementById('f-chela').value = (existente && existente.precios.chela !== null) ? existente.precios.chela : '';
+    pintarCamposBarrio(existente);
     document.getElementById('btn-borrar').classList.toggle('oculto', !existente);
     window.scrollTo(0, 0);
     setTimeout(function () {
@@ -2428,13 +2457,16 @@
     var nombre = document.getElementById('f-nombre').value.trim();
     if (!codigo) { avisar('Falta el código'); return; }
     if (!nombre) { avisar('Falta el nombre'); return; }
-    var precios = {
-      chino: num(document.getElementById('f-chino').value),
-      mily: num(document.getElementById('f-mily').value),
-      chela: num(document.getElementById('f-chela').value)
-    };
     var ahora = new Date().toISOString();
     var previo = porCodigo(editandoCodigo || codigo);
+    var precios = {};
+    if (previo && previo.precios) { for (var k in previo.precios) precios[k] = previo.precios[k]; }
+    precios.chino = num(document.getElementById('f-chino').value);
+    precios.mily = num(document.getElementById('f-mily').value);
+    precios.chela = num(document.getElementById('f-chela').value);
+    Array.prototype.forEach.call(document.querySelectorAll('#f-barrio input[data-tienda]'), function (inp) {
+      precios[inp.getAttribute('data-tienda')] = num(inp.value);
+    });
     if (previo) {
       previo.nombre = nombre;
       previo.presentacion = document.getElementById('f-presentacion').value.trim();
@@ -3641,6 +3673,12 @@
   }
 
   window.__negocios = {
+    // v30: la ficha de producto usa esta lista para sumar precios del barrio
+    tiendas: function () {
+      return negocios.map(function (n) {
+        return { id: 'nb_' + n.id, nombre: n.nombre || 'Negocio', emoji: n.emoji || '🏪' };
+      });
+    },
     pintarLista: pintarLista,
     pintarDetalle: pintarDetalle,
     recibirCodigo: recibirCodigo,
