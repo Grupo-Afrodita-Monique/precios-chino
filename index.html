@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-21-v28-negocios">
+<meta name="app-version" content="chino-2026-12-21-v29-distancia">
 <script>
 (function () {
   try {
@@ -928,7 +928,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-21-v28-negocios';
+  var VERSION = 'chino-2026-12-21-v29-distancia';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -2854,6 +2854,9 @@
       </div>
       <button class="btn-link" id="nb-pedir-ubi">📍 Mi ubicación</button>
     </div>
+    <div style="text-align:right;margin-top:8px">
+      <button class="btn-link" id="nb-pegar-ubi" style="font-size:.72rem">o pegá tu ubicación</button>
+    </div>
   </div>
 
   <div class="fila" style="margin-top:0">
@@ -3060,6 +3063,46 @@
     } catch (e) { if (cb) cb(); }
   }
 
+
+  // ---------- coordenadas pegadas (v29) ----------
+  // Acepta "‑34.5464, ‑58.8012", "34.5464 -58.8012" y links de Google Maps
+  function extraerCoords(txt) {
+    var s = String(txt || '');
+    if (!s) return null;
+    var m = s.match(/(-?\d{1,3}[.,]\d{3,})\s*[,;\s]\s*(-?\d{1,3}[.,]\d{3,})/);
+    if (m) {
+      var la = parseFloat(m[1].replace(',', '.'));
+      var lo = parseFloat(m[2].replace(',', '.'));
+      if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) return { lat: la, lng: lo };
+    }
+    return null;
+  }
+  // texto que solo tiene coordenadas o un link (no una direccion escrita)
+  function esSoloCoords(txt) {
+    var s = String(txt || '').trim();
+    if (!s) return false;
+    var sinLink = s.replace(/https?:\/\/\S+/g, ' ').replace(/[\d\s.,;:@!?=_&\-+()]/g, '');
+    return !/[a-zA-ZáéíóúñÁÉÍÓÚÑ]{2,}/.test(sinLink);
+  }
+  // arregla negocios viejos que guardaron las coordenadas como direccion
+  function migrarCoords() {
+    var cambio = false;
+    negocios.forEach(function (n) {
+      if (n.lat == null || n.lng == null) {
+        var c = extraerCoords(n.direccion);
+        if (c && esSoloCoords(n.direccion)) {
+          n.lat = c.lat;
+          n.lng = c.lng;
+          n.direccion = '';
+          cambio = true;
+          subirNube(n);
+        }
+      }
+    });
+    if (cambio) guardarLocal();
+    return cambio;
+  }
+
   // ---------- distancia ----------
   function distanciaKm(a, b) {
     if (!a || !b || a.lat == null || b.lat == null) return null;
@@ -3070,7 +3113,7 @@
     return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
   }
   function textoDistancia(km) {
-    if (km == null) return 'sin ubicación';
+    if (km == null) return 'activá 📍';
     if (km < 1) return Math.round(km * 1000) + ' m';
     return km.toFixed(km < 10 ? 1 : 0) + ' km';
   }
@@ -3079,18 +3122,43 @@
     return new Promise(function (res) {
       navigator.geolocation.getCurrentPosition(function (p) {
         miPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        guardarPosCache(miPos);
         pintarUbi();
         if (!silencioso) aviso('Ubicación lista', 1600);
         res(miPos);
-      }, function () {
-        if (!silencioso) aviso('No diste permiso de ubicación', 2600);
+      }, function (err) {
+        if (!silencioso) {
+          var bloqueado = err && err.code === 1;
+          aviso(bloqueado ? 'Ubicación bloqueada: permitila en el candado del navegador' : 'No pude tomar la ubicación, probá de nuevo', 4000);
+        }
+        pintarUbi();
         res(null);
-      }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 });
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
     });
   }
   function pintarUbi() {
     var el = document.getElementById('nb-ubi');
-    if (el) el.textContent = miPos ? 'Ubicación tomada · distancias activas' : 'Ubicación: sin permiso';
+    if (!el) return;
+    if (miPos) {
+      el.textContent = 'Ubicación tomada · distancias activas';
+    } else {
+      var conCoords = negocios.filter(function (n) { return n.lat != null; }).length;
+      el.textContent = conCoords ? 'Tocá "📍 Mi ubicación" para ver las distancias' : 'Ubicación: sin permiso';
+    }
+  }
+
+
+  // ---------- ubicacion propia con cache ----------
+  var CLAVE_POS = 'precios_chino_mi_pos';
+  function leerPosCache() {
+    try {
+      var d = JSON.parse(localStorage.getItem(CLAVE_POS) || 'null');
+      if (d && d.lat != null && d.ts && (Date.now() - d.ts) < 15 * 60 * 1000) return { lat: d.lat, lng: d.lng };
+    } catch (e) {}
+    return null;
+  }
+  function guardarPosCache(p) {
+    try { localStorage.setItem(CLAVE_POS, JSON.stringify({ lat: p.lat, lng: p.lng, ts: Date.now() })); } catch (e) {}
   }
 
   // ---------- horarios ----------
@@ -3177,7 +3245,7 @@
           '<div class="nb-emoji">' + esc(n.emoji || '🏪') + '</div>' +
           '<div style="flex:1;min-width:0">' +
             '<div class="nb-nom">' + esc(n.nombre) + '</div>' +
-            '<div class="nb-sub">' + esc(n.direccion || 'Sin dirección') + ' · ' + (n.items || []).length + ' precios</div>' +
+            '<div class="nb-sub">' + esc(n.direccion || (n.lat != null ? '📍 Ubicación marcada' : 'Sin dirección')) + ' · ' + (n.items || []).length + ' precios</div>' +
           '</div>' +
           '<div class="nb-dist">' + textoDistancia(km) + '</div>' +
         '</div>' +
@@ -3214,7 +3282,7 @@
     document.getElementById('nd-titulo').textContent = n.nombre || 'Negocio';
     document.getElementById('nd-emoji').textContent = n.emoji || '🏪';
     document.getElementById('nd-nombre').textContent = n.nombre || 'Negocio';
-    document.getElementById('nd-dir').textContent = n.direccion || 'Sin dirección';
+    document.getElementById('nd-dir').textContent = n.direccion || (n.lat != null ? '📍 Ubicación marcada' : 'Sin dirección');
     document.getElementById('nd-dist').textContent = textoDistancia(distanciaKm(miPos, n));
 
     var e = estadoNegocio(n);
@@ -3310,13 +3378,20 @@
       if (iv.length) horarios[d] = iv;
     });
     var base = itemEditando ? buscarNegocio(itemEditando) : null;
+    var dirTxt = document.getElementById('nbm-dir').value.trim();
+    var coords = coordsForm;
+    if (!coords) {
+      var pegadas = extraerCoords(dirTxt);
+      if (pegadas) coords = pegadas;
+    }
+    if (coords && esSoloCoords(dirTxt)) dirTxt = '';
     var n = {
       id: itemEditando || ('n' + Date.now().toString(36)),
       nombre: nombre,
       emoji: emojiElegido,
-      direccion: document.getElementById('nbm-dir').value.trim(),
-      lat: coordsForm ? coordsForm.lat : null,
-      lng: coordsForm ? coordsForm.lng : null,
+      direccion: dirTxt,
+      lat: coords ? coords.lat : null,
+      lng: coords ? coords.lng : null,
       horarios: horarios,
       items: base ? (base.items || []) : [],
       nota: document.getElementById('nbm-nota').value.trim(),
@@ -3444,8 +3519,16 @@
   // ---------- eventos ----------
   function init() {
     negocios = leerLocal();
+    migrarCoords();
+    miPos = leerPosCache();
     pintarLista();
-    cargarNube(function () { pintarLista(); if (negocioActual) { negocioActual = buscarNegocio(negocioActual.id) || negocioActual; pintarDetalle(); } });
+    cargarNube(function () {
+      migrarCoords();
+      pintarLista();
+      if (negocioActual) { negocioActual = buscarNegocio(negocioActual.id) || negocioActual; pintarDetalle(); }
+      // pide la ubicacion una vez sola para que aparezcan las distancias
+      if (!miPos) pedirUbicacion(true).then(function (p) { if (p) { pintarLista(); if (negocioActual) pintarDetalle(); } });
+    });
 
     var bAgregar = document.getElementById('nb-agregar');
     if (bAgregar) bAgregar.addEventListener('click', function () { abrirFormNegocio(null); });
@@ -3457,7 +3540,21 @@
       document.getElementById('nb-modal-cmp').classList.add('show');
     });
     var bUbi = document.getElementById('nb-pedir-ubi');
+    if (!miPos) { miPos = leerPosCache(); }
     if (bUbi) bUbi.addEventListener('click', function () { pedirUbicacion(false).then(function () { pintarLista(); if (negocioActual) pintarDetalle(); }); });
+    var bPegarUbi = document.getElementById('nb-pegar-ubi');
+    if (bPegarUbi) bPegarUbi.addEventListener('click', function () {
+      var t = prompt('Pegá tus coordenadas o un link de Google Maps de donde estás parada:');
+      if (!t) return;
+      var c = extraerCoords(t);
+      if (!c) { aviso('No encontré coordenadas en ese texto', 3000); return; }
+      miPos = c;
+      guardarPosCache(miPos);
+      pintarUbi();
+      pintarLista();
+      if (negocioActual) pintarDetalle();
+      aviso('Ubicación tomada', 1800);
+    });
     var buscar = document.getElementById('nb-buscar');
     if (buscar) buscar.addEventListener('input', pintarLista);
 
@@ -3465,6 +3562,19 @@
     if (nbmCancelar) nbmCancelar.addEventListener('click', function () { cerrarModal('nb-modal-negocio'); });
     var nbmGuardar = document.getElementById('nbm-guardar');
     if (nbmGuardar) nbmGuardar.addEventListener('click', guardarFormNegocio);
+    var campoDir = document.getElementById('nbm-dir');
+    if (campoDir) {
+      var detectar = function () {
+        var c = extraerCoords(campoDir.value);
+        if (c) {
+          coordsForm = c;
+          pintarCoordsForm();
+        }
+      };
+      campoDir.addEventListener('input', detectar);
+      campoDir.addEventListener('change', detectar);
+      campoDir.addEventListener('paste', function () { setTimeout(detectar, 60); });
+    }
     var nbmBuscar = document.getElementById('nbm-buscar-dir');
     if (nbmBuscar) nbmBuscar.addEventListener('click', buscarDireccion);
     var nbmUbi = document.getElementById('nbm-mi-ubi');
