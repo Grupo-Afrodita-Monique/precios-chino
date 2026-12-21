@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-21-v27-semaforo-apertura">
+<meta name="app-version" content="chino-2026-12-21-v28-negocios">
 <script>
 (function () {
   try {
@@ -835,6 +835,9 @@
   <button class="dock-btn" id="dock-editar" data-ir="v-editar">
     <span class="ic">✏️</span><span>Editar</span>
   </button>
+  <button class="dock-btn" id="dock-negocios" data-ir="v-negocios">
+    <span class="ic">🏪</span><span>Negocios</span>
+  </button>
 </nav>
 
 <!-- ============ SELECTOR DE MODO ============ -->
@@ -925,7 +928,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-21-v27-semaforo-apertura';
+  var VERSION = 'chino-2026-12-21-v28-negocios';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1632,10 +1635,11 @@
   }
 
   function marcarDock(id) {
-    ['dock-escanear', 'dock-suma', 'dock-comparar', 'dock-editar'].forEach(function (k) {
-      document.getElementById(k).classList.remove('on');
+    ['dock-escanear', 'dock-suma', 'dock-comparar', 'dock-editar', 'dock-negocios'].forEach(function (k) {
+      var el = document.getElementById(k);
+      if (el) el.classList.remove('on');
     });
-    var mapa = { 'v-escanear': 'dock-escanear', 'v-suma': 'dock-suma', 'v-comparar': 'dock-comparar', 'v-editar': 'dock-editar' };
+    var mapa = { 'v-escanear': 'dock-escanear', 'v-suma': 'dock-suma', 'v-comparar': 'dock-comparar', 'v-editar': 'dock-editar', 'v-negocios': 'dock-negocios', 'v-negocio': 'dock-negocios' };
     if (mapa[id]) document.getElementById(mapa[id]).classList.add('on');
   }
 
@@ -1798,10 +1802,13 @@
   }
 
   function ir(id) {
-    ['v-home', 'v-escanear', 'v-suma', 'v-editar', 'v-comparar'].forEach(function (s) {
-      document.getElementById(s).classList.toggle('oculto', s !== id);
+    ['v-home', 'v-escanear', 'v-suma', 'v-editar', 'v-comparar', 'v-negocios', 'v-negocio'].forEach(function (s) {
+      var el = document.getElementById(s);
+      if (el) el.classList.toggle('oculto', s !== id);
     });
     if (id === 'v-editar') { mostrarListaEditar(); }
+    if (id === 'v-negocios' && window.__negocios) { window.__negocios.pintarLista(); }
+    if (id === 'v-negocio' && window.__negocios) { window.__negocios.pintarDetalle(); }
     if (id === 'v-suma') { pintarTicket(); pintarHistorial(); }
     if (id === 'v-home') {
       document.getElementById('res-escanear').innerHTML = '';
@@ -2083,6 +2090,7 @@
   function alLeer(codigo, modo) {
     codigo = String(codigo || '').trim();
     if (!codigo) return;
+    if (modo === 'negocio') { if (window.__negocios) window.__negocios.recibirCodigo(codigo); return; }
     if (modo === 'editar') { ir('v-editar'); abrirFormulario(codigo, porCodigo(codigo)); return; }
     if (modo === 'comparar') { pintarComparar(codigo); return; }
     ir('v-escanear');
@@ -2466,6 +2474,10 @@
   }
 
   // ---------- navegación ----------
+  // v28: el modulo de negocios (script aparte) necesita estas funciones
+  window.ir = ir;
+  window.abrirScanner = abrirScanner;
+  window.avisar = avisar;
   document.querySelectorAll('[data-ir]').forEach(function (b) {
     b.onclick = function () { ir(b.getAttribute('data-ir')); };
   });
@@ -2669,6 +2681,8 @@
       }
     }
     var dia = fecha.getDay();
+    // v28: los negocios del barrio traen horario propio para cada dia
+    if (t.horariosPorDia) return t.horariosPorDia[dia] || [];
     if (t.cerradoDias && t.cerradoDias.indexOf(dia) >= 0) return [];
     if (dia === 0) return t.domingo;
     if (t.feriadosComoDomingo && FERIADOS[clave(fecha)]) return t.domingo;
@@ -2765,7 +2779,8 @@
     estadoDe: estadoDe,
     textoFalta: textoFalta,
     textoFila: textoFila,
-    intervalosDe: intervalosDe
+    intervalosDe: intervalosDe,
+    claseEstado: claseEstado
   };
 
   function arrancar() {
@@ -2780,5 +2795,752 @@
 })();
 
 </script>
+<!-- ============ NEGOCIOS DEL BARRIO (v28) ============ -->
+<style>
+  .nb-card{ background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:14px; margin-bottom:10px; box-shadow:0 12px 30px rgba(2,6,16,.28) }
+  .nb-top{ display:flex; align-items:center; gap:10px }
+  .nb-emoji{ width:42px; height:42px; border-radius:14px; display:grid; place-items:center; font-size:1.3rem; background:rgba(148,163,184,.1); border:1px solid var(--line); flex:none }
+  .nb-nom{ font-weight:850; font-size:.95rem; letter-spacing:-.01em }
+  .nb-sub{ font-size:.72rem; color:var(--muted); margin-top:2px }
+  .nb-est{ display:flex; align-items:center; gap:7px; margin-top:10px; padding:7px 9px; border-radius:10px; background:rgba(255,255,255,.04); font-size:.78rem }
+  .nb-est .bh-dot{ width:11px; height:11px }
+  .nb-est .txt{ flex:1 }
+  .nb-dist{ font-size:.7rem; font-weight:800; color:#93a9c4; background:rgba(148,163,184,.1); border:1px solid var(--line); border-radius:999px; padding:4px 9px; white-space:nowrap }
+  .nb-btns{ display:flex; gap:8px; margin-top:10px }
+  .nb-btns .btn{ padding:11px 12px; font-size:.82rem; border-radius:13px }
+  .nb-vacio{ text-align:center; padding:34px 18px; color:var(--muted); font-size:.85rem; line-height:1.6 }
+  .nb-h{ font-size:.66rem; font-weight:850; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); margin:16px 0 8px }
+  .nb-hora{ display:flex; justify-content:space-between; font-size:.76rem; padding:5px 0; border-bottom:1px dashed rgba(148,163,184,.12); color:#cbd5e1 }
+  .nb-hora:last-child{ border-bottom:none }
+  .nb-hora .d{ color:var(--muted) }
+  .nb-item{ display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px dashed rgba(148,163,184,.12); font-size:.82rem }
+  .nb-item:last-child{ border-bottom:none }
+  .nb-item .cod{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.66rem; color:#64748b }
+  .nb-item .nom{ flex:1 }
+  .nb-item .pre{ font-weight:850; color:var(--accent); white-space:nowrap }
+  .nb-item .del{ background:rgba(248,113,113,.1); color:#fca5a5; border:1px solid rgba(248,113,113,.24); border-radius:9px; padding:5px 8px; font-size:.7rem; font-weight:800 }
+  .nb-modal{ position:fixed; inset:0; z-index:120; background:rgba(4,8,16,.72); backdrop-filter:blur(6px); display:none; align-items:flex-end; justify-content:center }
+  .nb-modal.show{ display:flex }
+  .nb-sheet{ width:100%; max-width:520px; max-height:92vh; overflow-y:auto; background:#0f1a2c; border:1px solid var(--line); border-radius:22px 22px 0 0; padding:18px 16px calc(20px + env(safe-area-inset-bottom)) }
+  .nb-sheet h3{ margin:0 0 4px; font-size:1.05rem; font-weight:850 }
+  .nb-sheet .sub{ font-size:.74rem; color:var(--muted); margin-bottom:14px }
+  .nb-sheet label{ display:block; font-size:.7rem; font-weight:800; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin:12px 0 6px }
+  .nb-sheet input, .nb-sheet textarea{ width:100%; background:rgba(148,163,184,.07); border:1px solid var(--line); border-radius:12px; padding:12px; color:var(--txt); font-size:.9rem; box-sizing:border-box }
+  .nb-sheet input:focus, .nb-sheet textarea:focus{ outline:none; border-color:rgba(52,211,153,.5) }
+  .nb-emojis{ display:flex; gap:6px; flex-wrap:wrap }
+  .nb-emojis button{ width:40px; height:40px; border-radius:12px; background:rgba(148,163,184,.08); border:1px solid var(--line); font-size:1.15rem }
+  .nb-emojis button.on{ border-color:rgba(52,211,153,.6); background:rgba(52,211,153,.16) }
+  .nb-dia{ display:flex; align-items:center; gap:8px; margin-bottom:6px }
+  .nb-dia .d{ width:52px; font-size:.72rem; color:var(--muted); flex:none }
+  .nb-dia input{ flex:1 }
+  .nb-acciones{ display:flex; gap:8px; margin-top:16px }
+  .nb-acciones .btn{ padding:13px; font-size:.86rem; border-radius:14px }
+  .nb-cmp{ display:flex; align-items:center; gap:8px; padding:10px; border-radius:12px; background:rgba(148,163,184,.06); margin-bottom:8px; font-size:.82rem }
+  .nb-cmp .mejor{ background:rgba(52,211,153,.16); color:#6ee7b7; border-radius:999px; padding:3px 8px; font-size:.66rem; font-weight:900 }
+</style>
+
+<section id="v-negocios" class="oculto">
+  <header class="hd">
+    <button class="volver" data-ir="v-home">←</button>
+    <h1>Negocios</h1>
+  </header>
+
+  <div class="card" style="padding:14px">
+    <div class="card-tit">Barrio</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div>
+        <div class="nombre" id="nb-resumen">0 negocios</div>
+        <div class="meta" id="nb-ubi">Ubicación: sin permiso</div>
+      </div>
+      <button class="btn-link" id="nb-pedir-ubi">📍 Mi ubicación</button>
+    </div>
+  </div>
+
+  <div class="fila" style="margin-top:0">
+    <button class="btn btn-principal" id="nb-agregar"><span>➕</span> Agregar negocio</button>
+  </div>
+  <div class="fila" style="margin-top:10px">
+    <button class="btn btn-sec" id="nb-comparar"><span>⚖️</span> Comparar precios</button>
+  </div>
+
+  <input type="text" id="nb-buscar" placeholder="Buscar negocio o producto" style="margin-top:12px">
+  <div id="nb-lista" style="margin-top:12px"></div>
+</section>
+
+<section id="v-negocio" class="oculto">
+  <header class="hd">
+    <button class="volver" data-ir="v-negocios">←</button>
+    <h1 id="nd-titulo">Negocio</h1>
+  </header>
+
+  <div class="card">
+    <div class="nb-top">
+      <div class="nb-emoji" id="nd-emoji">🏪</div>
+      <div style="flex:1">
+        <div class="nb-nom" id="nd-nombre">Negocio</div>
+        <div class="nb-sub" id="nd-dir">Sin dirección</div>
+      </div>
+      <div class="nb-dist" id="nd-dist">—</div>
+    </div>
+    <div class="nb-est" id="nd-estado">
+      <span class="bh-dot"></span><span class="txt">—</span>
+    </div>
+    <div class="fila" style="margin-top:12px">
+      <button class="btn btn-sec" id="nd-ir"><span>🗺️</span> Cómo llegar</button>
+      <button class="btn btn-sec" id="nd-editar"><span>✏️</span> Editar</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-tit">Horarios</div>
+    <div id="nd-horarios"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-tit">Precios relevados</div>
+    <div class="nombre" id="nd-items-tit">0 productos</div>
+    <div class="fila" style="margin-top:12px">
+      <button class="btn btn-principal" id="nd-escanear"><span>📷</span> Escanear producto</button>
+    </div>
+    <div class="fila" style="margin-top:10px">
+      <button class="btn btn-sec" id="nd-mano"><span>➕</span> Cargar a mano</button>
+    </div>
+    <div id="nd-items" style="margin-top:12px"></div>
+  </div>
+
+  <div class="fila">
+    <button class="btn btn-peligro" id="nd-borrar"><span>🗑</span> Eliminar negocio</button>
+  </div>
+</section>
+
+<!-- modal negocio (alta / edición) -->
+<div class="nb-modal" id="nb-modal-negocio">
+  <div class="nb-sheet">
+    <h3 id="nbm-titulo">Agregar negocio</h3>
+    <div class="sub">Horarios aproximados. Podés usar tu ubicación actual o buscar la dirección.</div>
+
+    <label>Nombre</label>
+    <input type="text" id="nbm-nombre" placeholder="Ej: Kiosco Don Pedro">
+
+    <label>Icono</label>
+    <div class="nb-emojis" id="nbm-emojis"></div>
+
+    <label>Dirección</label>
+    <input type="text" id="nbm-dir" placeholder="Calle y número, barrio">
+    <div class="fila" style="margin-top:10px">
+      <button class="btn btn-sec" id="nbm-buscar-dir">🔎 Buscar dirección</button>
+      <button class="btn btn-sec" id="nbm-mi-ubi">📍 Usar mi ubicación</button>
+    </div>
+    <div class="nb-sub" id="nbm-coords" style="margin-top:8px">Sin coordenadas</div>
+
+    <label>Horarios (formato 09:00-13:00, 17:00-21:00)</label>
+    <div id="nbm-horarios"></div>
+
+    <label>Nota</label>
+    <input type="text" id="nbm-nota" placeholder="Ej: abre los feriados">
+
+    <div class="nb-acciones">
+      <button class="btn btn-sec" id="nbm-cancelar">Cancelar</button>
+      <button class="btn btn-principal" id="nbm-guardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- modal item -->
+<div class="nb-modal" id="nb-modal-item">
+  <div class="nb-sheet">
+    <h3 id="nbi-titulo">Agregar producto</h3>
+    <div class="sub" id="nbi-sub">Lo que compres acá queda para comparar precios.</div>
+
+    <label>Código de barras</label>
+    <input type="text" id="nbi-cod" inputmode="numeric" placeholder="Escaneá o escribí el código">
+
+    <label>Nombre</label>
+    <input type="text" id="nbi-nombre" placeholder="Ej: Agua mineral 500 ml">
+
+    <label>Precio</label>
+    <input type="number" id="nbi-precio" inputmode="decimal" placeholder="0">
+
+    <div class="nb-acciones">
+      <button class="btn btn-sec" id="nbi-cancelar">Cancelar</button>
+      <button class="btn btn-principal" id="nbi-guardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- modal comparar -->
+<div class="nb-modal" id="nb-modal-cmp">
+  <div class="nb-sheet">
+    <h3>Comparar precios</h3>
+    <div class="sub">Mismo producto en distintos negocios. El más barato queda marcado.</div>
+    <input type="text" id="nbc-buscar" placeholder="Filtrar por producto o código">
+    <div id="nbc-lista" style="margin-top:12px"></div>
+    <div class="nb-acciones">
+      <button class="btn btn-sec" id="nbc-cerrar">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var API = 'https://base44.app/api/apps/6a4e7860b5574b2abe1ba7d9/functions/preciosNegocios';
+  var CLAVE_NB = 'precios_chino_negocios';
+  var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  var EMOJIS = ['🏪', '🛒', '🥬', '🥖', '💊', '🧼', '🍖', '🐾', '🔧', '🌿', '☕', '🧁'];
+
+  var negocios = [];
+  var miPos = null;
+  var negocioActual = null;
+  var itemEditando = null;
+  var emojiElegido = '🏪';
+  var coordsForm = null;
+
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function plata(n) {
+    var v = Number(n) || 0;
+    return '$' + v.toLocaleString('es-AR');
+  }
+  function aviso(txt, ms) {
+    try { if (typeof window.avisar === 'function') { window.avisar(txt, ms); return; } } catch (e) {}
+    var d = document.createElement('div');
+    d.textContent = txt;
+    d.style.cssText = 'position:fixed;left:16px;right:16px;top:calc(14px + env(safe-area-inset-top));z-index:300;background:#2ee08f;color:#04150c;padding:12px 16px;border-radius:14px;font-weight:800;font-size:.85rem;text-align:center;box-shadow:0 12px 30px rgba(0,0,0,.35)';
+    document.body.appendChild(d);
+    setTimeout(function () { d.remove(); }, ms || 2200);
+  }
+
+  // ---------- almacenamiento ----------
+  function leerLocal() {
+    try {
+      var v = JSON.parse(localStorage.getItem(CLAVE_NB) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function guardarLocal() {
+    try { localStorage.setItem(CLAVE_NB, JSON.stringify(negocios)); } catch (e) {}
+  }
+  function subirNube(n) {
+    try {
+      fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save', negocio: n })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function borrarNube(id) {
+    try {
+      fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id: id })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function cargarNube(cb) {
+    try {
+      fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'list' })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok && Array.isArray(d.negocios)) {
+          negocios = d.negocios;
+          guardarLocal();
+          if (cb) cb();
+        } else if (cb) cb();
+      }).catch(function () { if (cb) cb(); });
+    } catch (e) { if (cb) cb(); }
+  }
+
+  // ---------- distancia ----------
+  function distanciaKm(a, b) {
+    if (!a || !b || a.lat == null || b.lat == null) return null;
+    var R = 6371, rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLon = (b.lng - a.lng) * rad;
+    var x = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+  }
+  function textoDistancia(km) {
+    if (km == null) return 'sin ubicación';
+    if (km < 1) return Math.round(km * 1000) + ' m';
+    return km.toFixed(km < 10 ? 1 : 0) + ' km';
+  }
+  function pedirUbicacion(silencioso) {
+    if (!navigator.geolocation) { if (!silencioso) aviso('Este teléfono no da ubicación', 2500); return Promise.resolve(null); }
+    return new Promise(function (res) {
+      navigator.geolocation.getCurrentPosition(function (p) {
+        miPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        pintarUbi();
+        if (!silencioso) aviso('Ubicación lista', 1600);
+        res(miPos);
+      }, function () {
+        if (!silencioso) aviso('No diste permiso de ubicación', 2600);
+        res(null);
+      }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 });
+    });
+  }
+  function pintarUbi() {
+    var el = document.getElementById('nb-ubi');
+    if (el) el.textContent = miPos ? 'Ubicación tomada · distancias activas' : 'Ubicación: sin permiso';
+  }
+
+  // ---------- horarios ----------
+  function parseHorario(txt) {
+    var out = [];
+    String(txt || '').split(',').forEach(function (parte) {
+      var m = parte.match(/(\d{1,2})[:.]?(\d{2})?\s*[-aA]\s*(\d{1,2})[:.]?(\d{2})?/);
+      if (!m) return;
+      var h1 = parseInt(m[1], 10), m1 = parseInt(m[2] || '0', 10);
+      var h2 = parseInt(m[3], 10), m2 = parseInt(m[4] || '0', 10);
+      if (isNaN(h1) || isNaN(h2)) return;
+      var a = h1 * 60 + m1, b = h2 * 60 + m2;
+      if (b > a) out.push([a, b]);
+    });
+    return out;
+  }
+  function textoHorario(intervalos) {
+    if (!intervalos || !intervalos.length) return 'cerrado';
+    return intervalos.map(function (iv) {
+      function hh(m) { var h = Math.floor(m / 60), mm = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+      return hh(iv[0]) + '-' + hh(iv[1]);
+    }).join(', ');
+  }
+  function estadoNegocio(n) {
+    try {
+      var H = window.__horarios;
+      if (!H || !H.estadoDe) return null;
+      var shim = { nombre: n.nombre, icono: n.emoji, horariosPorDia: n.horarios || {}, cerradoDias: [] };
+      return H.estadoDe(shim, new Date());
+    } catch (e) { return null; }
+  }
+  function claseEstado(e) {
+    if (!e) return 'ce';
+    if (e.tipo === 'porCerrar30') return 'rj';
+    if (e.tipo === 'porCerrar') return 'am';
+    if (e.tipo === 'porAbrir') return 'vp';
+    if (e.abierto || e.tipo === 'abierto') return 'ab';
+    if (e.tipo === 'pausa') return 'pa';
+    return 'ce';
+  }
+  function textoEstado(e) {
+    try {
+      var H = window.__horarios;
+      if (H && H.textoFila) return H.textoFila({ nombre: '' }, e);
+    } catch (err) {}
+    if (!e) return 'sin horario';
+    return e.abierto ? 'Abierto' : 'Cerrado';
+  }
+
+  // ---------- lista ----------
+  function pintarLista() {
+    var cont = document.getElementById('nb-lista');
+    if (!cont) return;
+    var filtro = (document.getElementById('nb-buscar').value || '').toLowerCase().trim();
+    var lista = negocios.slice();
+    if (filtro) {
+      lista = lista.filter(function (n) {
+        if ((n.nombre || '').toLowerCase().indexOf(filtro) >= 0) return true;
+        return (n.items || []).some(function (it) {
+          return (it.nombre || '').toLowerCase().indexOf(filtro) >= 0 || String(it.cod || '').indexOf(filtro) >= 0;
+        });
+      });
+    }
+    lista.sort(function (a, b) {
+      var da = miPos ? (distanciaKm(miPos, a) == null ? 1e9 : distanciaKm(miPos, a)) : 0;
+      var db = miPos ? (distanciaKm(miPos, b) == null ? 1e9 : distanciaKm(miPos, b)) : 0;
+      if (da !== db) return da - db;
+      return (a.nombre || '').localeCompare(b.nombre || '');
+    });
+
+    document.getElementById('nb-resumen').textContent = negocios.length + (negocios.length === 1 ? ' negocio' : ' negocios');
+    pintarUbi();
+
+    if (!lista.length) {
+      cont.innerHTML = '<div class="nb-vacio">' + (negocios.length ? 'No encontré negocios con esa búsqueda.' : 'Todavía no cargaste negocios del barrio.<br>Agregá el primero y quedan guardados.') + '</div>';
+      return;
+    }
+
+    cont.innerHTML = lista.map(function (n) {
+      var e = estadoNegocio(n);
+      var km = distanciaKm(miPos, n);
+      return '<div class="nb-card">' +
+        '<div class="nb-top">' +
+          '<div class="nb-emoji">' + esc(n.emoji || '🏪') + '</div>' +
+          '<div style="flex:1;min-width:0">' +
+            '<div class="nb-nom">' + esc(n.nombre) + '</div>' +
+            '<div class="nb-sub">' + esc(n.direccion || 'Sin dirección') + ' · ' + (n.items || []).length + ' precios</div>' +
+          '</div>' +
+          '<div class="nb-dist">' + textoDistancia(km) + '</div>' +
+        '</div>' +
+        '<div class="nb-est ' + claseEstado(e) + '"><span class="bh-dot"></span><span class="txt">' + esc(textoEstado(e)) + '</span></div>' +
+        '<div class="nb-btns">' +
+          '<button class="btn btn-principal" data-nb-abrir="' + esc(n.id) + '">Abrir</button>' +
+          '<button class="btn btn-sec" data-nb-editar="' + esc(n.id) + '">✏️</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-nb-abrir]'), function (b) {
+      b.addEventListener('click', function () { abrirNegocio(b.getAttribute('data-nb-abrir')); });
+    });
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-nb-editar]'), function (b) {
+      b.addEventListener('click', function () { abrirFormNegocio(b.getAttribute('data-nb-editar')); });
+    });
+  }
+
+  // ---------- detalle ----------
+  function buscarNegocio(id) {
+    for (var i = 0; i < negocios.length; i++) if (String(negocios[i].id) === String(id)) return negocios[i];
+    return null;
+  }
+  function abrirNegocio(id) {
+    negocioActual = buscarNegocio(id);
+    if (!negocioActual) return;
+    pintarDetalle();
+    if (window.ir) window.ir('v-negocio');
+  }
+  function pintarDetalle() {
+    var n = negocioActual;
+    if (!n) return;
+    document.getElementById('nd-titulo').textContent = n.nombre || 'Negocio';
+    document.getElementById('nd-emoji').textContent = n.emoji || '🏪';
+    document.getElementById('nd-nombre').textContent = n.nombre || 'Negocio';
+    document.getElementById('nd-dir').textContent = n.direccion || 'Sin dirección';
+    document.getElementById('nd-dist').textContent = textoDistancia(distanciaKm(miPos, n));
+
+    var e = estadoNegocio(n);
+    var est = document.getElementById('nd-estado');
+    est.className = 'nb-est ' + claseEstado(e);
+    est.querySelector('.txt').textContent = textoEstado(e);
+
+    var hor = '';
+    for (var d = 1; d <= 6; d++) {
+      hor += '<div class="nb-hora"><span class="d">' + DIAS_CORTOS[d] + '</span><span>' + textoHorario((n.horarios || {})[d]) + '</span></div>';
+    }
+    hor += '<div class="nb-hora"><span class="d">Dom</span><span>' + textoHorario((n.horarios || {})[0]) + '</span></div>';
+    if (n.nota) hor += '<div class="nb-hora"><span class="d">Nota</span><span>' + esc(n.nota) + '</span></div>';
+    document.getElementById('nd-horarios').innerHTML = hor;
+
+    var items = n.items || [];
+    document.getElementById('nd-items-tit').textContent = items.length + (items.length === 1 ? ' producto' : ' productos');
+    if (!items.length) {
+      document.getElementById('nd-items').innerHTML = '<div class="nb-vacio" style="padding:18px 0">Todavía no cargaste precios de este negocio.<br>Escaneá algo que compres acá.</div>';
+    } else {
+      document.getElementById('nd-items').innerHTML = items.slice().sort(function (a, b) {
+        return (a.nombre || '').localeCompare(b.nombre || '');
+      }).map(function (it) {
+        return '<div class="nb-item">' +
+          '<span class="nom">' + esc(it.nombre || 'Producto') + '<br><span class="cod">' + esc(it.cod || '') + '</span></span>' +
+          '<span class="pre">' + plata(it.precio) + '</span>' +
+          '<button class="del" data-nb-delitem="' + esc(it.cod) + '">🗑</button>' +
+        '</div>';
+      }).join('');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-nb-delitem]'), function (b) {
+        b.addEventListener('click', function () { borrarItem(b.getAttribute('data-nb-delitem')); });
+      });
+    }
+  }
+  function borrarItem(cod) {
+    if (!negocioActual) return;
+    if (!confirm('¿Borrar este precio?')) return;
+    negocioActual.items = (negocioActual.items || []).filter(function (it) { return String(it.cod) !== String(cod); });
+    guardarLocal();
+    subirNube(negocioActual);
+    pintarDetalle();
+    pintarLista();
+  }
+
+  // ---------- modal negocio ----------
+  function abrirFormNegocio(id) {
+    var n = id ? buscarNegocio(id) : null;
+    itemEditando = n ? n.id : null;
+    document.getElementById('nbm-titulo').textContent = n ? 'Editar negocio' : 'Agregar negocio';
+    document.getElementById('nbm-nombre').value = n ? (n.nombre || '') : '';
+    document.getElementById('nbm-dir').value = n ? (n.direccion || '') : '';
+    document.getElementById('nbm-nota').value = n ? (n.nota || '') : '';
+    emojiElegido = n ? (n.emoji || '🏪') : '🏪';
+    coordsForm = n && n.lat != null ? { lat: n.lat, lng: n.lng } : null;
+
+    document.getElementById('nbm-emojis').innerHTML = EMOJIS.map(function (em) {
+      return '<button data-emoji="' + em + '" class="' + (em === emojiElegido ? 'on' : '') + '">' + em + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-emoji]'), function (b) {
+      b.addEventListener('click', function () {
+        emojiElegido = b.getAttribute('data-emoji');
+        Array.prototype.forEach.call(document.querySelectorAll('[data-emoji]'), function (o) { o.classList.remove('on'); });
+        b.classList.add('on');
+      });
+    });
+
+    var hor = n ? (n.horarios || {}) : {};
+    var html = '';
+    for (var d = 1; d <= 6; d++) {
+      html += '<div class="nb-dia"><span class="d">' + DIAS_CORTOS[d] + '</span><input type="text" data-dia="' + d + '" value="' + esc(textoHorario(hor[d]) === 'cerrado' ? '' : textoHorario(hor[d])) + '" placeholder="09:00-13:00, 17:00-21:00"></div>';
+    }
+    html += '<div class="nb-dia"><span class="d">Dom</span><input type="text" data-dia="0" value="' + esc(textoHorario(hor[0]) === 'cerrado' ? '' : textoHorario(hor[0])) + '" placeholder="cerrado"></div>';
+    document.getElementById('nbm-horarios').innerHTML = html;
+
+    pintarCoordsForm();
+    document.getElementById('nb-modal-negocio').classList.add('show');
+  }
+  function pintarCoordsForm() {
+    var el = document.getElementById('nbm-coords');
+    if (!el) return;
+    el.textContent = coordsForm ? ('Coordenadas: ' + coordsForm.lat.toFixed(5) + ', ' + coordsForm.lng.toFixed(5)) : 'Sin coordenadas (la distancia no se puede calcular)';
+  }
+  function cerrarModal(id) {
+    document.getElementById(id).classList.remove('show');
+  }
+  function guardarFormNegocio() {
+    var nombre = document.getElementById('nbm-nombre').value.trim();
+    if (!nombre) { aviso('Poné el nombre del negocio', 2400); return; }
+    var horarios = {};
+    Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[data-dia]'), function (inp) {
+      var d = inp.getAttribute('data-dia');
+      var iv = parseHorario(inp.value);
+      if (iv.length) horarios[d] = iv;
+    });
+    var base = itemEditando ? buscarNegocio(itemEditando) : null;
+    var n = {
+      id: itemEditando || ('n' + Date.now().toString(36)),
+      nombre: nombre,
+      emoji: emojiElegido,
+      direccion: document.getElementById('nbm-dir').value.trim(),
+      lat: coordsForm ? coordsForm.lat : null,
+      lng: coordsForm ? coordsForm.lng : null,
+      horarios: horarios,
+      items: base ? (base.items || []) : [],
+      nota: document.getElementById('nbm-nota').value.trim(),
+      actualizado: new Date().toISOString()
+    };
+    if (base) {
+      var i = negocios.indexOf(base);
+      negocios[i] = n;
+    } else {
+      negocios.push(n);
+    }
+    guardarLocal();
+    subirNube(n);
+    cerrarModal('nb-modal-negocio');
+    aviso(base ? 'Negocio actualizado' : 'Negocio agregado', 1800);
+    if (negocioActual && String(negocioActual.id) === String(n.id)) negocioActual = n;
+    pintarLista();
+    if (document.getElementById('v-negocio') && !document.getElementById('v-negocio').classList.contains('oculto')) pintarDetalle();
+  }
+
+  // ---------- geocodificación ----------
+  function buscarDireccion() {
+    var txt = document.getElementById('nbm-dir').value.trim();
+    if (!txt) { aviso('Escribí una dirección primero', 2200); return; }
+    var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ar&q=' + encodeURIComponent(txt);
+    aviso('Buscando dirección...', 1600);
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (arr) {
+        if (!arr || !arr.length) { aviso('No encontré esa dirección. Probá con calle y número.', 3000); return; }
+        coordsForm = { lat: parseFloat(arr[0].lat), lng: parseFloat(arr[0].lon) };
+        if (!document.getElementById('nbm-dir').value.trim()) {
+          document.getElementById('nbm-dir').value = arr[0].display_name || txt;
+        }
+        pintarCoordsForm();
+        aviso('Dirección ubicada', 1800);
+      })
+      .catch(function () { aviso('No pude buscar la dirección', 2600); });
+  }
+
+  // ---------- items ----------
+  function abrirFormItem(codigo, nombreSugerido) {
+    document.getElementById('nbi-titulo').textContent = 'Agregar producto';
+    document.getElementById('nbi-sub').textContent = negocioActual ? ('Para ' + negocioActual.nombre) : '';
+    document.getElementById('nbi-cod').value = codigo || '';
+    document.getElementById('nbi-nombre').value = nombreSugerido || '';
+    document.getElementById('nbi-precio').value = '';
+    document.getElementById('nb-modal-item').classList.add('show');
+    setTimeout(function () {
+      var foco = (codigo ? document.getElementById('nbi-nombre') : document.getElementById('nbi-cod'));
+      if (foco) foco.focus();
+    }, 120);
+  }
+  function guardarItem() {
+    if (!negocioActual) return;
+    var cod = document.getElementById('nbi-cod').value.trim();
+    var nombre = document.getElementById('nbi-nombre').value.trim();
+    var precio = parseFloat(document.getElementById('nbi-precio').value);
+    if (!cod) { aviso('Falta el código', 2200); return; }
+    if (!nombre) { aviso('Falta el nombre', 2200); return; }
+    if (!(precio > 0)) { aviso('Poné un precio válido', 2200); return; }
+    var items = negocioActual.items || [];
+    var prev = null;
+    for (var i = 0; i < items.length; i++) if (String(items[i].cod) === cod) prev = items[i];
+    if (prev) {
+      prev.nombre = nombre;
+      prev.precio = precio;
+      prev.fecha = new Date().toISOString();
+    } else {
+      items.push({ cod: cod, nombre: nombre, precio: precio, fecha: new Date().toISOString() });
+    }
+    negocioActual.items = items;
+    guardarLocal();
+    subirNube(negocioActual);
+    cerrarModal('nb-modal-item');
+    aviso('Precio guardado', 1600);
+    pintarDetalle();
+    pintarLista();
+  }
+  function recibirCodigo(codigo) {
+    abrirFormItem(codigo, '');
+  }
+
+  // ---------- comparar ----------
+  function pintarComparar(filtro) {
+    var cont = document.getElementById('nbc-lista');
+    if (!cont) return;
+    var f = String(filtro || '').toLowerCase().trim();
+    var mapa = {};
+    negocios.forEach(function (n) {
+      (n.items || []).forEach(function (it) {
+        var k = String(it.cod || it.nombre);
+        if (!mapa[k]) mapa[k] = { cod: it.cod, nombre: it.nombre, precios: [] };
+        mapa[k].precios.push({ negocio: n.nombre, emoji: n.emoji || '🏪', precio: Number(it.precio) || 0, km: distanciaKm(miPos, n) });
+      });
+    });
+    var grupos = Object.keys(mapa).map(function (k) { return mapa[k]; });
+    if (f) grupos = grupos.filter(function (g) {
+      return (g.nombre || '').toLowerCase().indexOf(f) >= 0 || String(g.cod || '').indexOf(f) >= 0;
+    });
+    grupos.sort(function (a, b) { return (a.nombre || '').localeCompare(b.nombre || ''); });
+    if (!grupos.length) {
+      cont.innerHTML = '<div class="nb-vacio">Todavía no hay precios cargados para comparar.</div>';
+      return;
+    }
+    cont.innerHTML = grupos.map(function (g) {
+      g.precios.sort(function (a, b) { return a.precio - b.precio; });
+      var mejor = g.precios[0];
+      var filas = g.precios.map(function (p) {
+        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:.76rem">' +
+          '<span>' + esc(p.emoji) + ' ' + esc(p.negocio) + ' <span style="color:#64748b">· ' + textoDistancia(p.km) + '</span></span>' +
+          '<span style="font-weight:850;color:' + (p === mejor ? '#6ee7b7' : '#cbd5e1') + '">' + plata(p.precio) + '</span>' +
+        '</div>';
+      }).join('');
+      return '<div class="nb-cmp" style="display:block">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
+          '<div><div style="font-weight:800">' + esc(g.nombre) + '</div><div class="cod" style="font-family:ui-monospace,monospace;font-size:.64rem;color:#64748b">' + esc(g.cod || '') + '</div></div>' +
+          (g.precios.length > 1 ? '<span class="mejor">más barato: ' + esc(mejor.negocio) + '</span>' : '') +
+        '</div>' +
+        '<div style="margin-top:6px">' + filas + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  // ---------- eventos ----------
+  function init() {
+    negocios = leerLocal();
+    pintarLista();
+    cargarNube(function () { pintarLista(); if (negocioActual) { negocioActual = buscarNegocio(negocioActual.id) || negocioActual; pintarDetalle(); } });
+
+    var bAgregar = document.getElementById('nb-agregar');
+    if (bAgregar) bAgregar.addEventListener('click', function () { abrirFormNegocio(null); });
+    var bCmp = document.getElementById('nb-comparar');
+    if (bCmp) bCmp.addEventListener('click', function () {
+      pintarComparar('');
+      var inp = document.getElementById('nbc-buscar');
+      if (inp) inp.value = '';
+      document.getElementById('nb-modal-cmp').classList.add('show');
+    });
+    var bUbi = document.getElementById('nb-pedir-ubi');
+    if (bUbi) bUbi.addEventListener('click', function () { pedirUbicacion(false).then(function () { pintarLista(); if (negocioActual) pintarDetalle(); }); });
+    var buscar = document.getElementById('nb-buscar');
+    if (buscar) buscar.addEventListener('input', pintarLista);
+
+    var nbmCancelar = document.getElementById('nbm-cancelar');
+    if (nbmCancelar) nbmCancelar.addEventListener('click', function () { cerrarModal('nb-modal-negocio'); });
+    var nbmGuardar = document.getElementById('nbm-guardar');
+    if (nbmGuardar) nbmGuardar.addEventListener('click', guardarFormNegocio);
+    var nbmBuscar = document.getElementById('nbm-buscar-dir');
+    if (nbmBuscar) nbmBuscar.addEventListener('click', buscarDireccion);
+    var nbmUbi = document.getElementById('nbm-mi-ubi');
+    if (nbmUbi) nbmUbi.addEventListener('click', function () {
+      pedirUbicacion(false).then(function (p) {
+        if (!p) return;
+        coordsForm = { lat: p.lat, lng: p.lng };
+        pintarCoordsForm();
+      });
+    });
+
+    var nbiCancelar = document.getElementById('nbi-cancelar');
+    if (nbiCancelar) nbiCancelar.addEventListener('click', function () { cerrarModal('nb-modal-item'); });
+    var nbiGuardar = document.getElementById('nbi-guardar');
+    if (nbiGuardar) nbiGuardar.addEventListener('click', guardarItem);
+
+    var nbcCerrar = document.getElementById('nbc-cerrar');
+    if (nbcCerrar) nbcCerrar.addEventListener('click', function () { cerrarModal('nb-modal-cmp'); });
+    var nbcBuscar = document.getElementById('nbc-buscar');
+    if (nbcBuscar) nbcBuscar.addEventListener('input', function () { pintarComparar(this.value); });
+
+    var ndEsc = document.getElementById('nd-escanear');
+    if (ndEsc) ndEsc.addEventListener('click', function () {
+      if (window.abrirScanner) window.abrirScanner('negocio');
+      else abrirFormItem('', '');
+    });
+    var ndMano = document.getElementById('nd-mano');
+    if (ndMano) ndMano.addEventListener('click', function () { abrirFormItem('', ''); });
+    var ndEditar = document.getElementById('nd-editar');
+    if (ndEditar) ndEditar.addEventListener('click', function () { if (negocioActual) abrirFormNegocio(negocioActual.id); });
+    var ndBorrar = document.getElementById('nd-borrar');
+    if (ndBorrar) ndBorrar.addEventListener('click', function () {
+      if (!negocioActual) return;
+      if (!confirm('¿Eliminar ' + negocioActual.nombre + '?')) return;
+      var id = negocioActual.id;
+      negocios = negocios.filter(function (n) { return String(n.id) !== String(id); });
+      guardarLocal();
+      borrarNube(id);
+      negocioActual = null;
+      aviso('Negocio eliminado', 1800);
+      pintarLista();
+      if (window.ir) window.ir('v-negocios');
+    });
+    var ndIr = document.getElementById('nd-ir');
+    if (ndIr) ndIr.addEventListener('click', function () {
+      if (!negocioActual) return;
+      var n = negocioActual;
+      var dest = (n.lat != null && n.lng != null) ? (n.lat + ',' + n.lng) : encodeURIComponent(n.direccion || n.nombre);
+      window.open('https://www.google.com/maps/dir/?api=1&destination=' + dest, '_blank');
+    });
+
+    // los botones "volver" de estas pantallas se bindean aca (el script principal corre antes)
+    Array.prototype.forEach.call(document.querySelectorAll('#v-negocios [data-ir], #v-negocio [data-ir]'), function (b) {
+      b.onclick = function () { if (window.ir) window.ir(b.getAttribute('data-ir')); };
+    });
+
+    // refresco del semáforo cada 30 s mientras se ve la lista o el detalle
+    setInterval(function () {
+      var vn = document.getElementById('v-negocios');
+      if (vn && !vn.classList.contains('oculto')) pintarLista();
+      var vd = document.getElementById('v-negocio');
+      if (vd && !vd.classList.contains('oculto') && negocioActual) pintarDetalle();
+    }, 30000);
+  }
+
+  window.__negocios = {
+    pintarLista: pintarLista,
+    pintarDetalle: pintarDetalle,
+    recibirCodigo: recibirCodigo,
+    pedirUbicacion: pedirUbicacion
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+
 </body>
 </html>
