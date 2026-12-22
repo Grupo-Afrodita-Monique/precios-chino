@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-21-v31-top3-baratos">
+<meta name="app-version" content="chino-2026-12-22-v32-ubicacion-fija">
 <script>
 (function () {
   try {
@@ -930,7 +930,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-21-v31-top3-baratos';
+  var VERSION = 'chino-2026-12-22-v32-ubicacion-fija';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -3172,7 +3172,7 @@
     var el = document.getElementById('nb-ubi');
     if (!el) return;
     if (miPos) {
-      el.textContent = 'Ubicación tomada · distancias activas';
+      el.textContent = miPos.fija ? 'Usando ubicación guardada · distancias activas' : 'Ubicación tomada · distancias activas';
     } else {
       var conCoords = negocios.filter(function (n) { return n.lat != null; }).length;
       el.textContent = conCoords ? 'Tocá "📍 Mi ubicación" para ver las distancias' : 'Ubicación: sin permiso';
@@ -3182,15 +3182,37 @@
 
   // ---------- ubicacion propia con cache ----------
   var CLAVE_POS = 'precios_chino_mi_pos';
+  // v32: ubicación de referencia fija (casa). Se usa cuando el teléfono no da permiso,
+  // así las distancias funcionan igual. Se puede pisar pegando otra ubicación.
+  var UBICACION_FIJA = { lat: -34.544990, lng: -58.800444 };
   function leerPosCache() {
     try {
       var d = JSON.parse(localStorage.getItem(CLAVE_POS) || 'null');
-      if (d && d.lat != null && d.ts && (Date.now() - d.ts) < 15 * 60 * 1000) return { lat: d.lat, lng: d.lng };
+      if (d && d.lat != null) {
+        if (d.fija) return { lat: d.lat, lng: d.lng, fija: true };     // la pegó a mano: no vence
+        if (d.ts && (Date.now() - d.ts) < 15 * 60 * 1000) return { lat: d.lat, lng: d.lng };
+      }
     } catch (e) {}
+    // sin permiso ni cache: uso la ubicación fija
+    if (UBICACION_FIJA) return { lat: UBICACION_FIJA.lat, lng: UBICACION_FIJA.lng, fija: true };
     return null;
   }
-  function guardarPosCache(p) {
-    try { localStorage.setItem(CLAVE_POS, JSON.stringify({ lat: p.lat, lng: p.lng, ts: Date.now() })); } catch (e) {}
+  function guardarPosCache(p, fija) {
+    try {
+      var d = { lat: p.lat, lng: p.lng };
+      if (fija) d.fija = true; else d.ts = Date.now();
+      localStorage.setItem(CLAVE_POS, JSON.stringify(d));
+    } catch (e) {}
+  }
+  // permite cambiar la ubicación desde el link: ?ubi=-34.54,-58.80
+  function leerUbiDeUrl() {
+    try {
+      var m = String(location.search || '').match(/[?&]ubi=([-\d.,]+)/);
+      if (!m) return null;
+      var c = extraerCoords(decodeURIComponent(m[1]));
+      if (c) { guardarPosCache(c, true); return { lat: c.lat, lng: c.lng, fija: true }; }
+    } catch (e) {}
+    return null;
   }
 
   // ---------- horarios ----------
@@ -3552,7 +3574,7 @@
   function init() {
     negocios = leerLocal();
     migrarCoords();
-    miPos = leerPosCache();
+    miPos = leerUbiDeUrl() || leerPosCache();
     pintarLista();
     cargarNube(function () {
       migrarCoords();
@@ -3560,6 +3582,7 @@
       if (negocioActual) { negocioActual = buscarNegocio(negocioActual.id) || negocioActual; pintarDetalle(); }
       // pide la ubicacion una vez sola para que aparezcan las distancias
       if (!miPos) pedirUbicacion(true).then(function (p) { if (p) { pintarLista(); if (negocioActual) pintarDetalle(); } });
+      else { pintarLista(); if (negocioActual) pintarDetalle(); }
     });
 
     var bAgregar = document.getElementById('nb-agregar');
@@ -3580,8 +3603,8 @@
       if (!t) return;
       var c = extraerCoords(t);
       if (!c) { aviso('No encontré coordenadas en ese texto', 3000); return; }
-      miPos = c;
-      guardarPosCache(miPos);
+      miPos = { lat: c.lat, lng: c.lng, fija: true };
+      guardarPosCache(miPos, true);
       pintarUbi();
       pintarLista();
       if (negocioActual) pintarDetalle();
