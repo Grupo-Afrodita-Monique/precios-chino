@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-22-v32-ubicacion-fija">
+<meta name="app-version" content="chino-2026-12-22-v33-partida-gps">
 <script>
 (function () {
   try {
@@ -930,7 +930,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-22-v32-ubicacion-fija';
+  var VERSION = 'chino-2026-12-22-v33-partida-gps';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -3153,7 +3153,7 @@
     if (!navigator.geolocation) { if (!silencioso) aviso('Este teléfono no da ubicación', 2500); return Promise.resolve(null); }
     return new Promise(function (res) {
       navigator.geolocation.getCurrentPosition(function (p) {
-        miPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+        miPos = { lat: p.coords.latitude, lng: p.coords.longitude, gps: true };
         guardarPosCache(miPos);
         pintarUbi();
         if (!silencioso) aviso('Ubicación lista', 1600);
@@ -3172,7 +3172,9 @@
     var el = document.getElementById('nb-ubi');
     if (!el) return;
     if (miPos) {
-      el.textContent = miPos.fija ? 'Usando ubicación guardada · distancias activas' : 'Ubicación tomada · distancias activas';
+      if (miPos.gps) el.textContent = 'Ubicación del GPS · distancias activas';
+      else if (miPos.fija) el.textContent = 'Partiendo de ' + (miPos.nombre || 'la dirección guardada') + ' · tocá 📍 para usar tu GPS';
+      else el.textContent = 'Ubicación tomada · distancias activas';
     } else {
       var conCoords = negocios.filter(function (n) { return n.lat != null; }).length;
       el.textContent = conCoords ? 'Tocá "📍 Mi ubicación" para ver las distancias' : 'Ubicación: sin permiso';
@@ -3182,19 +3184,22 @@
 
   // ---------- ubicacion propia con cache ----------
   var CLAVE_POS = 'precios_chino_mi_pos';
-  // v32: ubicación de referencia fija (casa). Se usa cuando el teléfono no da permiso,
-  // así las distancias funcionan igual. Se puede pisar pegando otra ubicación.
-  var UBICACION_FIJA = { lat: -34.544990, lng: -58.800444 };
+  // v33: punto de partida = Mayor Antonio del Pino 5522 (coordenadas del link de Google Maps).
+  // Prioridad: (1) lo que pegues a mano o por ?ubi=  (2) el GPS si está prendido  (3) esta dirección.
+  var UBICACION_FIJA = { lat: -34.5451076, lng: -58.8005064, nombre: 'Mayor Antonio del Pino 5522' };
+  function posFija() {
+    if (!UBICACION_FIJA) return null;
+    return { lat: UBICACION_FIJA.lat, lng: UBICACION_FIJA.lng, fija: true, nombre: UBICACION_FIJA.nombre };
+  }
+  // solo devuelve la ubicación que eligió el usuario (pegada a mano o GPS reciente)
   function leerPosCache() {
     try {
       var d = JSON.parse(localStorage.getItem(CLAVE_POS) || 'null');
       if (d && d.lat != null) {
         if (d.fija) return { lat: d.lat, lng: d.lng, fija: true };     // la pegó a mano: no vence
-        if (d.ts && (Date.now() - d.ts) < 15 * 60 * 1000) return { lat: d.lat, lng: d.lng };
+        if (d.ts && (Date.now() - d.ts) < 15 * 60 * 1000) return { lat: d.lat, lng: d.lng, gps: true };
       }
     } catch (e) {}
-    // sin permiso ni cache: uso la ubicación fija
-    if (UBICACION_FIJA) return { lat: UBICACION_FIJA.lat, lng: UBICACION_FIJA.lng, fija: true };
     return null;
   }
   function guardarPosCache(p, fija) {
@@ -3574,15 +3579,23 @@
   function init() {
     negocios = leerLocal();
     migrarCoords();
-    miPos = leerUbiDeUrl() || leerPosCache();
+    var manual = leerUbiDeUrl() || leerPosCache();
+    miPos = manual || posFija();
     pintarLista();
     cargarNube(function () {
       migrarCoords();
       pintarLista();
       if (negocioActual) { negocioActual = buscarNegocio(negocioActual.id) || negocioActual; pintarDetalle(); }
       // pide la ubicacion una vez sola para que aparezcan las distancias
-      if (!miPos) pedirUbicacion(true).then(function (p) { if (p) { pintarLista(); if (negocioActual) pintarDetalle(); } });
-      else { pintarLista(); if (negocioActual) pintarDetalle(); }
+      pintarLista();
+      if (negocioActual) pintarDetalle();
+      // si no eligió ubicación a mano, pruebo el GPS: si está prendido manda el GPS,
+      // si no contesta seguimos con la dirección de partida
+      if (!manual) {
+        pedirUbicacion(true).then(function (p) {
+          if (p) { pintarLista(); if (negocioActual) pintarDetalle(); }
+        });
+      }
     });
 
     var bAgregar = document.getElementById('nb-agregar');
@@ -3595,7 +3608,7 @@
       document.getElementById('nb-modal-cmp').classList.add('show');
     });
     var bUbi = document.getElementById('nb-pedir-ubi');
-    if (!miPos) { miPos = leerPosCache(); }
+    if (!miPos) { miPos = leerPosCache() || posFija(); }
     if (bUbi) bUbi.addEventListener('click', function () { pedirUbicacion(false).then(function () { pintarLista(); if (negocioActual) pintarDetalle(); }); });
     var bPegarUbi = document.getElementById('nb-pegar-ubi');
     if (bPegarUbi) bPegarUbi.addEventListener('click', function () {
@@ -3603,7 +3616,7 @@
       if (!t) return;
       var c = extraerCoords(t);
       if (!c) { aviso('No encontré coordenadas en ese texto', 3000); return; }
-      miPos = { lat: c.lat, lng: c.lng, fija: true };
+      miPos = { lat: c.lat, lng: c.lng, fija: true, nombre: 'ubicación pegada' };
       guardarPosCache(miPos, true);
       pintarUbi();
       pintarLista();
