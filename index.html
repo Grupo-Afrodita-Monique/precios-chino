@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-22-v33-partida-gps">
+<meta name="app-version" content="chino-2026-12-22-v35-horarios-feriados">
 <script>
 (function () {
   try {
@@ -608,6 +608,10 @@
   .bh-fila.pa .bh-est{ color: #93c5fd }
   .bh-fila.am .bh-est{ color: #fde68a }
   .bh-fila.ce .bh-est{ color: #fca5a5 }
+  /* v34: violeta = falta definir horarios */
+  .bh-fila.sh{ border-left: 3px solid #a855f7; background: rgba(168,85,247,.10) }
+  .bh-fila.sh .bh-dot{ background: #a855f7; box-shadow: 0 0 0 3px rgba(168,85,247,.25) }
+  .bh-fila.sh .bh-est{ color: #d8b4fe }
 </style>
 </head>
 <body>
@@ -930,7 +934,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-22-v33-partida-gps';
+  var VERSION = 'chino-2026-12-22-v35-horarios-feriados';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -2714,7 +2718,12 @@
     }
     var dia = fecha.getDay();
     // v28: los negocios del barrio traen horario propio para cada dia
-    if (t.horariosPorDia) return t.horariosPorDia[dia] || [];
+    // v34: si el negocio marca "feriados como domingo", el feriado usa el horario del domingo
+    if (t.horariosPorDia) {
+      var esFeriado = !!FERIADOS[clave(fecha)];
+      var d = (esFeriado && t.feriadosComoDomingo) ? 0 : dia;
+      return t.horariosPorDia[d] || [];
+    }
     if (t.cerradoDias && t.cerradoDias.indexOf(dia) >= 0) return [];
     if (dia === 0) return t.domingo;
     if (t.feriadosComoDomingo && FERIADOS[clave(fecha)]) return t.domingo;
@@ -2728,8 +2737,22 @@
   //  rj = rojo titilando   -> faltan 30 minutos o menos para CERRAR
   //  pa = azul             -> cerrado ahora, abre mas tarde hoy
   //  ce = rojo fijo        -> cerrado, ya no abre hoy
+  // v34: un negocio sin ningun horario cargado no esta ni abierto ni cerrado: falta definirlo
+  function tieneHorario(t) {
+    if (!t) return false;
+    var hp = t.horariosPorDia;
+    if (hp) {
+      for (var k in hp) {
+        if (hp[k] && hp[k].length) return true;
+      }
+      return false;
+    }
+    return !!((t.semana && t.semana.length) || (t.domingo && t.domingo.length));
+  }
+
   function claseEstado(e) {
     if (!e) return 'ce';
+    if (e.tipo === 'sinHorario') return 'sh';
     if (e.tipo === 'porCerrar30') return 'rj';
     if (e.tipo === 'porCerrar') return 'am';
     if (e.tipo === 'porAbrir') return 'vp';
@@ -2739,6 +2762,7 @@
   }
 
   function estadoDe(t, ahora) {
+    if (!tieneHorario(t)) return { abierto: false, tipo: 'sinHorario', faltan: null, dias: 0 };
     var min = ahora.getHours() * 60 + ahora.getMinutes() + ahora.getSeconds() / 60;
     var hoy = intervalosDe(t, ahora);
     for (var i = 0; i < hoy.length; i++) {
@@ -2777,6 +2801,7 @@
   }
 
   function textoFila(t, e) {
+    if (!e || e.tipo === 'sinHorario') return 'Falta definir horarios';
     if (e.abierto) {
       if (e.tipo === 'porCerrar30') return 'Cierra en ' + textoFalta(e.faltan) + ' · último aviso';
       if (e.tipo === 'porCerrar') return 'Cierra pronto · en ' + textoFalta(e.faltan);
@@ -2789,25 +2814,57 @@
     return 'Cerrado · abre ' + cuando + 'en ' + textoFalta(e.faltan);
   }
 
+  // v34: todos los lugares con horario (los 3 fijos + los negocios del barrio)
+  function lugaresConHorario() {
+    var out = ORDEN.map(function (k) {
+      var t = HORARIOS[k];
+      return { nombre: t.nombre, icono: t.icono, t: t };
+    });
+    try {
+      var nb = (window.__negocios && window.__negocios.horariosLista) ? window.__negocios.horariosLista() : [];
+      nb.forEach(function (x) { if (x && x.t) out.push(x); });
+    } catch (e) {}
+    return out;
+  }
+
+  // v34: en el banner van solo los ABIERTOS, ordenados por el que cierra primero
   function pintarBanner() {
     var el = document.getElementById('banner-horarios');
     if (!el) return;
     var ahora = new Date();
-    var filas = ORDEN.map(function (k) {
-      var t = HORARIOS[k];
-      var e = estadoDe(t, ahora);
-      return '<div class="bh-fila ' + claseEstado(e) + '">' +
+    var filas = lugaresConHorario().map(function (x) {
+      return { x: x, e: estadoDe(x.t, ahora) };
+    });
+    var abiertos = filas.filter(function (f) { return f.e && f.e.abierto; });
+    abiertos.sort(function (a, b) { return a.e.faltan - b.e.faltan; });
+    var tres = abiertos.slice(0, 3);
+    var html;
+    if (tres.length) {
+      html = tres.map(function (f) {
+        return '<div class="bh-fila ' + claseEstado(f.e) + '">' +
+          '<span class="bh-dot"></span>' +
+          '<span class="bh-nom">' + f.x.icono + ' ' + f.x.nombre + '</span>' +
+          '<span class="bh-est">' + textoFila(f.x.t, f.e) + '</span>' +
+        '</div>';
+      }).join('');
+    } else {
+      var proximos = filas.filter(function (f) { return f.e && f.e.faltan != null; })
+        .sort(function (a, b) { return a.e.faltan - b.e.faltan; });
+      var p = proximos[0];
+      html = '<div class="bh-fila ce">' +
         '<span class="bh-dot"></span>' +
-        '<span class="bh-nom">' + t.icono + ' ' + t.nombre + '</span>' +
-        '<span class="bh-est">' + textoFila(t, e) + '</span>' +
+        '<span class="bh-nom">Ninguno abierto ahora</span>' +
+        '<span class="bh-est">' + (p ? p.x.icono + ' ' + p.x.nombre + ' abre en ' + textoFalta(p.e.faltan) : 'sin horarios cargados') + '</span>' +
       '</div>';
-    }).join('');
-    el.innerHTML = '<div class="bh-tit"><span>⏰</span> Horarios de hoy</div>' + filas;
+    }
+    el.innerHTML = '<div class="bh-tit"><span>⏰</span> Abiertos ahora</div>' + html;
   }
 
   // para pruebas
   window.__horarios = {
     HORARIOS: HORARIOS,
+    pintarBanner: pintarBanner,
+    tieneHorario: tieneHorario,
     estadoDe: estadoDe,
     textoFalta: textoFalta,
     textoFila: textoFila,
@@ -2836,6 +2893,19 @@
   .nb-sub{ font-size:.72rem; color:var(--muted); margin-top:2px }
   .nb-est{ display:flex; align-items:center; gap:7px; margin-top:10px; padding:7px 9px; border-radius:10px; background:rgba(255,255,255,.04); font-size:.78rem }
   .nb-est .bh-dot{ width:11px; height:11px }
+  /* v34: semáforo violeta cuando el negocio no tiene horarios cargados */
+  .nb-est.sh{ background: rgba(168,85,247,.12); border:1px solid rgba(168,85,247,.35) }
+  .nb-est.sh .bh-dot{ background:#a855f7; box-shadow:0 0 0 3px rgba(168,85,247,.25) }
+  .nb-est.sh .txt{ color:#d8b4fe }
+  /* v34: horarios por grupo */
+  .nb-grupo{ background:rgba(148,163,184,.06); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px }
+  .nb-grupo-t{ font-size:.68rem; font-weight:850; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin-bottom:10px }
+  .nb-grupo .fila-h{ display:flex; align-items:center; gap:8px; margin-bottom:8px }
+  .nb-grupo .fila-h .d{ width:46px; font-size:.72rem; color:var(--muted); flex:none }
+  .nb-grupo input[type=time]{ flex:1; background:rgba(148,163,184,.07); border:1px solid var(--line); border-radius:11px; padding:10px; color:var(--txt); font-size:.9rem; box-sizing:border-box; min-width:0 }
+  .nb-grupo input[type=time]:disabled{ opacity:.35 }
+  .nb-chk{ display:flex; align-items:center; gap:7px; font-size:.76rem; color:var(--muted); font-weight:700; text-transform:none; letter-spacing:0 }
+  .nb-chk input{ width:auto; margin:0 }
   .nb-est .txt{ flex:1 }
   .nb-dist{ font-size:.7rem; font-weight:800; color:#93a9c4; background:rgba(148,163,184,.1); border:1px solid var(--line); border-radius:999px; padding:4px 9px; white-space:nowrap }
   .nb-btns{ display:flex; gap:8px; margin-top:10px }
@@ -2968,7 +3038,8 @@
     </div>
     <div class="nb-sub" id="nbm-coords" style="margin-top:8px">Sin coordenadas</div>
 
-    <label>Horarios (formato 09:00-13:00, 17:00-21:00)</label>
+    <label>Horarios</label>
+    <div class="nb-sub" style="margin:-2px 0 8px">Si es de corrido, poné la misma hora de apertura y de cierre.</div>
     <div id="nbm-horarios"></div>
 
     <label>Nota</label>
@@ -3060,6 +3131,7 @@
   }
   function guardarLocal() {
     try { localStorage.setItem(CLAVE_NB, JSON.stringify(negocios)); } catch (e) {}
+    try { if (window.__horarios && window.__horarios.pintarBanner) window.__horarios.pintarBanner(); } catch (e) {}
   }
   function subirNube(n) {
     try {
@@ -3245,12 +3317,13 @@
     try {
       var H = window.__horarios;
       if (!H || !H.estadoDe) return null;
-      var shim = { nombre: n.nombre, icono: n.emoji, horariosPorDia: n.horarios || {}, cerradoDias: [] };
+      var shim = { nombre: n.nombre, icono: n.emoji, horariosPorDia: n.horarios || {}, cerradoDias: [], feriadosComoDomingo: true };
       return H.estadoDe(shim, new Date());
     } catch (e) { return null; }
   }
   function claseEstado(e) {
-    if (!e) return 'ce';
+    if (!e) return 'sh';
+    if (e.tipo === 'sinHorario') return 'sh';
     if (e.tipo === 'porCerrar30') return 'rj';
     if (e.tipo === 'porCerrar') return 'am';
     if (e.tipo === 'porAbrir') return 'vp';
@@ -3350,10 +3423,15 @@
     est.querySelector('.txt').textContent = textoEstado(e);
 
     var hor = '';
-    for (var d = 1; d <= 6; d++) {
-      hor += '<div class="nb-hora"><span class="d">' + DIAS_CORTOS[d] + '</span><span>' + textoHorario((n.horarios || {})[d]) + '</span></div>';
+    var hh = n.horarios || {};
+    var semD = hh[1] || hh[2] || hh[3] || hh[4] || hh[5] || hh[6] || null;
+    var domD = hh[0] || null;
+    if (!semD && !domD) {
+      hor = '<div class="nb-hora"><span class="d">Horarios</span><span style="color:#d8b4fe;font-weight:800">Falta definir horarios</span></div>';
+    } else {
+      hor = '<div class="nb-hora"><span class="d">Lun a Sáb</span><span>' + (semD ? textoHorario(semD) : 'cerrado') + '</span></div>' +
+            '<div class="nb-hora"><span class="d">Dom y feriados</span><span>' + (domD ? textoHorario(domD) : 'cerrado') + '</span></div>';
     }
-    hor += '<div class="nb-hora"><span class="d">Dom</span><span>' + textoHorario((n.horarios || {})[0]) + '</span></div>';
     if (n.nota) hor += '<div class="nb-hora"><span class="d">Nota</span><span>' + esc(n.nota) + '</span></div>';
     document.getElementById('nd-horarios').innerHTML = hor;
 
@@ -3408,17 +3486,75 @@
       });
     });
 
-    var hor = n ? (n.horarios || {}) : {};
-    var html = '';
-    for (var d = 1; d <= 6; d++) {
-      html += '<div class="nb-dia"><span class="d">' + DIAS_CORTOS[d] + '</span><input type="text" data-dia="' + d + '" value="' + esc(textoHorario(hor[d]) === 'cerrado' ? '' : textoHorario(hor[d])) + '" placeholder="09:00-13:00, 17:00-21:00"></div>';
-    }
-    html += '<div class="nb-dia"><span class="d">Dom</span><input type="text" data-dia="0" value="' + esc(textoHorario(hor[0]) === 'cerrado' ? '' : textoHorario(hor[0])) + '" placeholder="cerrado"></div>';
-    document.getElementById('nbm-horarios').innerHTML = html;
+    pintarHorariosForm(n);
 
     pintarCoordsForm();
     document.getElementById('nb-modal-negocio').classList.add('show');
   }
+  // ---------- v34: horarios por grupo (lunes a sabado / domingos y feriados) ----------
+  function minDeHora(v) {
+    var m = String(v || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+  }
+  function horaDeMin(m) {
+    if (m == null) return '';
+    var hh = Math.floor(m / 60), mm = m % 60;
+    return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+  function pintarHorariosForm(n) {
+    var hor = (n && n.horarios) || {};
+    var sem = hor[1] || hor[2] || hor[3] || hor[4] || hor[5] || hor[6] || null;
+    var dom = hor[0] || null;
+    function bloque(id, titulo, iv) {
+      var abre = (iv && iv.length) ? horaDeMin(iv[0][0]) : '';
+      var cierra = (iv && iv.length) ? horaDeMin(iv[iv.length - 1][1]) : '';
+      var cerrado = !iv || !iv.length;
+      var dis = cerrado ? ' disabled' : '';
+      return '<div class="nb-grupo">' +
+        '<div class="nb-grupo-t">' + titulo + '</div>' +
+        '<div class="fila-h">' +
+          '<span class="d">Abre</span><input type="time" data-g="' + id + '" data-campo="abre" value="' + abre + '"' + dis + '>' +
+          '<span class="d">Cierra</span><input type="time" data-g="' + id + '" data-campo="cierra" value="' + cierra + '"' + dis + '>' +
+        '</div>' +
+        '<label class="nb-chk"><input type="checkbox" data-g="' + id + '" data-campo="cerrado"' + (cerrado ? ' checked' : '') + '> Cerrado ese día</label>' +
+      '</div>';
+    }
+    var html = bloque('semana', 'Lunes a sábado', sem) +
+               bloque('domingo', 'Domingos y feriados', dom) +
+               '<div class="nb-sub" style="margin:2px 0 0">Los feriados usan el horario de domingo.</div>';
+    document.getElementById('nbm-horarios').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[data-campo="cerrado"]'), function (chk) {
+      chk.addEventListener('change', function () {
+        var g = chk.getAttribute('data-g');
+        Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[data-g="' + g + '"]'), function (inp) {
+          if (inp.getAttribute('data-campo') === 'cerrado') return;
+          inp.disabled = chk.checked;
+          if (chk.checked) inp.value = '';
+        });
+      });
+    });
+  }
+  function leerHorariosForm() {
+    var out = {};
+    function grupo(id) {
+      var abre = null, cierra = null, cerrado = false;
+      Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[data-g="' + id + '"]'), function (inp) {
+        var c = inp.getAttribute('data-campo');
+        if (c === 'abre') abre = minDeHora(inp.value);
+        else if (c === 'cierra') cierra = minDeHora(inp.value);
+        else if (c === 'cerrado') cerrado = inp.checked;
+      });
+      if (cerrado || abre == null || cierra == null) return null;
+      if (cierra <= abre) cierra = abre + 60;
+      return [[abre, cierra]];
+    }
+    var sem = grupo('semana'), dom = grupo('domingo');
+    if (sem) { for (var d = 1; d <= 6; d++) out[d] = sem; }
+    if (dom) out[0] = dom;
+    return out;
+  }
+
   function pintarCoordsForm() {
     var el = document.getElementById('nbm-coords');
     if (!el) return;
@@ -3430,12 +3566,8 @@
   function guardarFormNegocio() {
     var nombre = document.getElementById('nbm-nombre').value.trim();
     if (!nombre) { aviso('Poné el nombre del negocio', 2400); return; }
-    var horarios = {};
-    Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[data-dia]'), function (inp) {
-      var d = inp.getAttribute('data-dia');
-      var iv = parseHorario(inp.value);
-      if (iv.length) horarios[d] = iv;
-    });
+    var horarios = leerHorariosForm();
+    var feriadosComoDomingo = true;   // el grupo "domingos y feriados" usa el mismo horario
     var base = itemEditando ? buscarNegocio(itemEditando) : null;
     var dirTxt = document.getElementById('nbm-dir').value.trim();
     var coords = coordsForm;
@@ -3452,6 +3584,7 @@
       lat: coords ? coords.lat : null,
       lng: coords ? coords.lng : null,
       horarios: horarios,
+      feriadosComoDomingo: feriadosComoDomingo,
       items: base ? (base.items || []) : [],
       nota: document.getElementById('nbm-nota').value.trim(),
       actualizado: new Date().toISOString()
@@ -3709,6 +3842,16 @@
   }
 
   window.__negocios = {
+    // v34: el banner de arriba usa estos horarios para mostrar los abiertos
+    horariosLista: function () {
+      return negocios.map(function (n) {
+        return {
+          nombre: n.nombre || 'Negocio',
+          icono: n.emoji || '🏪',
+          t: { nombre: n.nombre, icono: n.emoji, horariosPorDia: n.horarios || {}, feriadosComoDomingo: true }
+        };
+      });
+    },
     // v30: la ficha de producto usa esta lista para sumar precios del barrio
     tiendas: function () {
       return negocios.map(function (n) {
