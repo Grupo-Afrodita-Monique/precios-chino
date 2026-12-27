@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-27-v37-carnes-peso-o-costo">
+<meta name="app-version" content="chino-2026-12-27-v38-cortes-con-foto">
 <script>
 (function () {
   try {
@@ -464,6 +464,27 @@
   .cb-btns { display: flex; gap: 9px; margin-top: 11px; }
   .cb-btns button { flex: 1; padding: 13px; border-radius: 15px; font-size: .88rem; background: rgba(148,163,184,.14); color: #e9eef8; border: 1px solid var(--line); }
   .cb-btns button.ok { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: var(--ink); border: none; }
+  .sug { display: none; }
+  .sug.show {
+    display: block; max-height: 212px; overflow-y: auto; margin-bottom: 8px;
+    border-radius: 16px; border: 1px solid var(--line); background: rgba(13,21,36,.98);
+  }
+  .sug-fila {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 7px 10px; background: transparent; border: none; color: #e9eef8;
+    border-bottom: 1px solid rgba(148,163,184,.10);
+  }
+  .sug-fila:last-child { border-bottom: none; }
+  .sug-img {
+    width: 40px; height: 40px; border-radius: 10px; object-fit: cover; flex: none;
+    background: #16223a; display: flex; align-items: center; justify-content: center; font-size: 1.05rem;
+  }
+  .sug-txt { flex: 1; min-width: 0; display: block; }
+  .sug-cod { display: block; font-family: ui-monospace, monospace; font-size: .66rem; color: #6ee7b7; font-weight: 800; letter-spacing: .04em; }
+  .sug-nom { display: block; font-size: .85rem; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sug-precio { font-size: .73rem; font-weight: 800; color: var(--muted); white-space: nowrap; }
+  .cant-foto { display: none; margin: 0 auto 12px; max-width: 250px; }
+  .cant-foto img { width: 100%; height: 132px; object-fit: cover; border-radius: 16px; display: block; }
   .cb-cod { display: flex; gap: 8px; margin-top: 9px; }
   .cb-cod input {
     flex: 1; min-width: 0; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--line);
@@ -894,6 +915,7 @@
 <!-- ============ CANTIDAD (modo compra) ============ -->
 <div id="cant-modal">
   <div class="cant-box">
+    <div class="cant-foto" id="cant-foto"></div>
     <div class="cant-nom" id="cant-nom">Producto</div>
     <div class="cant-precio" id="cant-precio">$0</div>
     <div class="cant-sub" id="cant-sub">¿Cuántas unidades?</div>
@@ -923,6 +945,7 @@
     <div class="nuevo-tit">Cargar producto</div>
     <label>Código de barras</label>
     <input type="text" id="nuevo-cod" inputmode="numeric" placeholder="Escaneá o escribí el código">
+    <div class="sug" id="sug-nuevo"></div>
     <label>Nombre</label>
     <input type="text" id="nuevo-nombre" placeholder="Se completa solo si lo encuentra">
     <label>Presentación</label>
@@ -957,6 +980,7 @@
       </div>
       <div class="cb-total" id="caja-total">$0</div>
     </div>
+    <div class="sug" id="sug-caja"></div>
     <div class="cb-cod">
       <input type="text" id="caja-cod" inputmode="numeric" autocomplete="off" placeholder="Código a mano (ej. 001)">
       <button id="caja-cod-btn">Sumar</button>
@@ -972,7 +996,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-27-v37-carnes-peso-o-costo';
+  var VERSION = 'chino-2026-12-27-v38-cortes-con-foto';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1062,6 +1086,33 @@
       programarSubidaNube();
       return true;
     } catch (e) { avisar('No se pudo guardar en el teléfono', 3000); return false; }
+  }
+  // deja los diez cortes cargados con su nombre y su foto; nunca pisa lo que ya puso el usuario
+  function asegurarCortes() {
+    var cambios = false;
+    Object.keys(CORTES).forEach(function (cod) {
+      var c = CORTES[cod];
+      var p = null;
+      for (var i = 0; i < productos.length; i++) {
+        if (String(productos[i].codigo) === cod) { p = productos[i]; break; }
+      }
+      if (!p) {
+        for (var j = 0; j < productos.length; j++) {
+          var cc = corteDe(productos[j].codigo);
+          if (cc && cc.nombre === c.nombre) { p = productos[j]; break; }
+        }
+      }
+      if (p) {
+        if (!String(p.nombre || '').trim()) { p.nombre = c.nombre; cambios = true; }
+      } else {
+        var ahora = new Date().toISOString();
+        productos.push({ codigo: cod, nombre: c.nombre, presentacion: '',
+                         precios: { chino: null, mily: null, chela: null },
+                         foto: '', created: ahora, updated: ahora });
+        cambios = true;
+      }
+    });
+    if (cambios) guardarTodo();
   }
   function num(v) {
     if (v === null || v === undefined || v === '') return null;
@@ -1252,6 +1303,7 @@
         localStorage.setItem(CLAVE_HIST, JSON.stringify(historial));
         localStorage.setItem(CLAVE_SUMA, JSON.stringify(suma));
       } catch (e) {}
+      asegurarCortes();
       _nubeUltimo = JSON.stringify(nubePayload());
       refrescar();
       pintarHistorial();
@@ -1780,7 +1832,31 @@
     try { fotos = JSON.parse(localStorage.getItem(CLAVE_FOTOS) || '{}') || {}; } catch (e) { fotos = {}; }
   }
   function guardarFotos() { try { localStorage.setItem(CLAVE_FOTOS, JSON.stringify(fotos)); } catch (e) {} }
-  function fotoDe(codigo) { return fotos[String(codigo)] || ''; }
+  // ---------- cortes de carne 001 a 010 (precio por kilo, con foto propia) ----------
+  var CORTES = {
+    '001': { nombre: 'Cuadrada', foto: 'carnes/001.jpg' },
+    '002': { nombre: 'Bola de lomo', foto: 'carnes/002.jpg' },
+    '003': { nombre: 'Cuadril', foto: 'carnes/003.jpg' },
+    '004': { nombre: 'Roast beef', foto: 'carnes/004.jpg' },
+    '005': { nombre: 'Nalga', foto: 'carnes/005.jpg' },
+    '006': { nombre: 'Peceto', foto: 'carnes/006.jpg' },
+    '007': { nombre: 'Asado', foto: 'carnes/007.jpg' },
+    '008': { nombre: 'Americano', foto: 'carnes/008.jpg' },
+    '009': { nombre: 'Falda parrillera', foto: 'carnes/009.jpg' },
+    '010': { nombre: 'Picada', foto: 'carnes/010.jpg' }
+  };
+  function corteDe(codigo) {
+    var n = String(codigo == null ? '' : codigo).trim().replace(/^0+/, '');
+    if (!n || !/^\d+$/.test(n)) return null;
+    var k = parseInt(n, 10);
+    if (!(k >= 1 && k <= 10)) return null;
+    return CORTES[('00' + k).slice(-3)] || null;
+  }
+  function fotoDe(codigo) {
+    var c = corteDe(codigo);
+    if (c) return c.foto;          // las carnes siempre muestran la foto del corte
+    return fotos[String(codigo)] || '';
+  }
   function olvidarFoto(codigo) { delete fotos[String(codigo)]; guardarFotos(); }
 
   // Coto: busco por nombre y me quedo solo con el producto que tiene el mismo código de barras
@@ -1858,6 +1934,7 @@
   function buscarFoto(p) {
     if (!p || !p.codigo) return;
     var cod = String(p.codigo);
+    if (corteDe(cod)) return;
     if (Object.prototype.hasOwnProperty.call(fotos, cod) || fotosEnCurso[cod]) return;
     fotosEnCurso[cod] = true;
     colaFotos.push(p);
@@ -1875,6 +1952,52 @@
       fotosEnCurso[String(p.codigo)] = false;
       procesandoCola = false;
       setTimeout(procesarColaFotos, 400);
+    });
+  }
+
+  // ---------- sugerencias mientras se escribe un código ----------
+  function productosPorPrefijo(texto) {
+    var t = String(texto || '').trim().toLowerCase();
+    if (!t) return [];
+    var exactos = [], porCodigo = [], porNombre = [];
+    productos.forEach(function (p) {
+      var cod = String(p.codigo || '').toLowerCase();
+      var nom = String(p.nombre || '').toLowerCase();
+      if (cod === t) exactos.push(p);
+      else if (cod.indexOf(t) === 0) porCodigo.push(p);
+      else if (nom.indexOf(t) === 0) porNombre.push(p);
+    });
+    porCodigo.sort(function (a, b) { return String(a.codigo).localeCompare(String(b.codigo)); });
+    porNombre.sort(function (a, b) { return String(a.nombre).localeCompare(String(b.nombre)); });
+    return exactos.concat(porCodigo, porNombre).slice(0, 10);
+  }
+  function pintarSugerencias(cont, texto, alElegir) {
+    if (!cont) return;
+    var lista = productosPorPrefijo(texto);
+    if (!lista.length) { cont.innerHTML = ''; cont.classList.remove('show'); return; }
+    cont.innerHTML = lista.map(function (p) {
+      var f = fotoDe(p.codigo);
+      var precio = precioValido(p.precios && p.precios.chino)
+        ? plata(p.precios.chino) + (esPorKilo(p.codigo) ? '/kg' : '')
+        : 'sin precio';
+      return '<button type="button" class="sug-fila" data-cod="' + escapar(p.codigo) + '">' +
+        (f ? '<img class="sug-img" src="' + escapar(f) + '" alt="">' : '<span class="sug-img">🥩</span>') +
+        '<span class="sug-txt">' +
+          '<span class="sug-cod">' + escapar(p.codigo) + '</span>' +
+          '<span class="sug-nom">' + escapar(p.nombre || '(sin nombre)') + '</span>' +
+        '</span>' +
+        '<span class="sug-precio">' + escapar(precio) + '</span>' +
+      '</button>';
+    }).join('');
+    cont.classList.add('show');
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-cod]'), function (b) {
+      b.onclick = function () { alElegir(b.getAttribute('data-cod')); };
+    });
+  }
+  function cerrarSugerencias() {
+    ['sug-caja', 'sug-nuevo'].forEach(function (id) {
+      var e = document.getElementById(id);
+      if (e) { e.innerHTML = ''; e.classList.remove('show'); }
     });
   }
 
@@ -2049,6 +2172,12 @@
     cantCodigo = String(p.codigo);
     var enCarrito = itemSuma(cantCodigo);
     document.getElementById('cant-nom').textContent = p.nombre || p.codigo;
+    var _foto = document.getElementById('cant-foto');
+    if (_foto) {
+      var _f = fotoDe(cantCodigo);
+      if (_f) { _foto.innerHTML = '<img src="' + escapar(_f) + '" alt="">'; _foto.style.display = 'block'; }
+      else { _foto.innerHTML = ''; _foto.style.display = 'none'; }
+    }
     var _pk = esPorKilo(cantCodigo);
     var precioKg = Number(p.precios.chino) || 0;
     document.getElementById('cant-precio').textContent = plata(p.precios.chino) + (_pk ? ' por kilo' : (p.presentacion ? ' · ' + p.presentacion : ''));
@@ -2158,6 +2287,7 @@
   }
   function cerrarNuevo(reanudar) {
     document.getElementById('nuevo-modal').classList.remove('show');
+    cerrarSugerencias();
     nuevoCodigo = null;
     if (reanudar === false) return;
     try { if (scanner && scanner.resume) scanner.resume(); } catch (e) {}
@@ -2754,6 +2884,31 @@
   if (cajaCodInput) cajaCodInput.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); sumarCodigoManual(); }
   });
+  // mientras escribe el código, le muestro los productos que empiezan así (los cortes 001 a 010)
+  var sugCaja = document.getElementById('sug-caja');
+  if (cajaCodInput && sugCaja) cajaCodInput.addEventListener('input', function () {
+    pintarSugerencias(sugCaja, cajaCodInput.value, function (cod) {
+      cajaCodInput.value = '';
+      cerrarSugerencias();
+      cajaLeer(cod, true);
+    });
+  });
+  var nuevoCodInput = document.getElementById('nuevo-cod');
+  var sugNuevo = document.getElementById('sug-nuevo');
+  if (nuevoCodInput && sugNuevo) nuevoCodInput.addEventListener('input', function () {
+    if (nuevoCodInput.readOnly) return;
+    pintarSugerencias(sugNuevo, nuevoCodInput.value, function (cod) {
+      nuevoCodInput.value = cod;
+      cerrarSugerencias();
+      etiquetasNuevo();
+      var p = porCodigo(cod);
+      if (!p) return;
+      var nom = document.getElementById('nuevo-nombre');
+      var pre = document.getElementById('nuevo-precio');
+      nom.value = p.nombre || '';
+      pre.value = precioValido(p.precios.chino) ? p.precios.chino : '';
+    });
+  });
 
   document.getElementById('btn-cerrar-scanner').onclick = function () { cerrarScanner(false); };
   document.getElementById('btn-nuevo').onclick = function () { abrirFormulario('', null); };
@@ -2829,6 +2984,7 @@
   }
 
   cargar();
+  asegurarCortes();
   cargarFotos();
   refrescar();
   pintarHistorial();

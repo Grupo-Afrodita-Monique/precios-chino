@@ -1,7 +1,7 @@
 /* Service worker de Precios del chino
    Estrategia: primero la red para el HTML (para tomar cambios),
    y cache como respaldo cuando no hay señal. */
-const VERSION = 'chino-2026-12-27-v37-carnes-peso-o-costo';
+const VERSION = 'chino-2026-12-27-v38-cortes-con-foto';
 const CACHE = VERSION;
 
 const ARCHIVOS = [
@@ -11,7 +11,17 @@ const ARCHIVOS = [
   './icon-192.png',
   './icon-512.png',
   './icon-512-maskable.png',
-  './splash.jpg'
+  './splash.jpg',
+  './carnes/001.jpg',
+  './carnes/002.jpg',
+  './carnes/003.jpg',
+  './carnes/004.jpg',
+  './carnes/005.jpg',
+  './carnes/006.jpg',
+  './carnes/007.jpg',
+  './carnes/008.jpg',
+  './carnes/009.jpg',
+  './carnes/010.jpg'
 ];
 
 self.addEventListener('install', (evento) => {
