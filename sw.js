@@ -1,7 +1,7 @@
 /* Service worker de Precios del chino
    Estrategia: primero la red para el HTML (para tomar cambios),
    y cache como respaldo cuando no hay señal. */
-const VERSION = 'precios-v27';
+const VERSION = 'chino-2026-12-27-v36-carnes-por-kilo';
 const CACHE = VERSION;
 
 const ARCHIVOS = [

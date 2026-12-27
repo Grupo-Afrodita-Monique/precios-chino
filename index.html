@@ -934,7 +934,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-22-v35-horarios-feriados';
+  var VERSION = 'chino-2026-12-27-v36-carnes-por-kilo';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1046,6 +1046,32 @@
   function guardarSuma() {
     try { localStorage.setItem(CLAVE_SUMA, JSON.stringify(suma)); } catch (e) {}
   }
+  // v36: las carnes 001 a 010 se venden POR KILO: el precio cargado es por kilo y se pide gramos
+  function esPorKilo(codigo) {
+    var n = String(codigo == null ? '' : codigo).trim().replace(/^0+/, '');
+    if (!n || !/^\d+$/.test(n)) return false;
+    var k = parseInt(n, 10);
+    return k >= 1 && k <= 10;
+  }
+  function textoGramos(g) {
+    g = Math.round(Number(g) || 0);
+    if (g >= 1000) {
+      var kg = g / 1000;
+      return (kg % 1 === 0 ? kg : kg.toFixed(2).replace('.', ',')) + ' kg';
+    }
+    return g + ' g';
+  }
+  function precioPorGramos(precio, gramos) {
+    return (Number(precio) || 0) * (Number(gramos) || 0) / 1000;
+  }
+  function cambiarGramos(codigo, delta) {
+    var it = itemSuma(codigo);
+    if (!it) return;
+    it.cant = Math.max(0, (parseInt(it.cant, 10) || 0) + delta);
+    if (it.cant === 0) { suma = suma.filter(function (x) { return String(x.codigo) !== String(codigo); }); }
+    guardarSuma(); refrescar();
+  }
+
   function itemSuma(codigo) {
     for (var i = 0; i < suma.length; i++) if (String(suma[i].codigo) === String(codigo)) return suma[i];
     return null;
@@ -1054,16 +1080,19 @@
     return suma.reduce(function (acc, i) {
       var p = porCodigo(i.codigo);
       var v = p ? p.precios.chino : null;
-      return acc + (precioValido(v) ? v * i.cant : 0);
+      if (!precioValido(v)) return acc;
+      // v36: si es carne por kilo, i.cant son gramos
+      return acc + (esPorKilo(i.codigo) ? precioPorGramos(v, i.cant) : v * i.cant);
     }, 0);
   }
   function cantidadSuma() {
-    return suma.reduce(function (acc, i) { return acc + i.cant; }, 0);
+    return suma.reduce(function (acc, i) { return acc + (esPorKilo(i.codigo) ? 1 : i.cant); }, 0);
   }
   function sumarProducto(p) {
     if (!precioValido(p.precios.chino)) return false;
     var it = itemSuma(p.codigo);
-    if (it) { it.cant++; } else { suma.push({ codigo: String(p.codigo), cant: 1 }); }
+    var _porKilo = esPorKilo(p.codigo);
+    if (it) { it.cant += _porKilo ? 100 : 1; } else { suma.push({ codigo: String(p.codigo), cant: _porKilo ? 500 : 1 }); }
     guardarSuma();
     refrescar();
     return true;
@@ -1550,8 +1579,11 @@
 
       var main = document.createElement('div');
       main.className = 'cart-main';
+      var _pkFila = esPorKilo(i.codigo);
       main.innerHTML = '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
-                       '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · ' + plata(p.precios.chino) + ' c/u</div>';
+                       '<div class="meta">' + (_pkFila
+                         ? plata(p.precios.chino) + ' por kilo · ' + textoGramos(i.cant) + ' = ' + plata(precioPorGramos(p.precios.chino, i.cant))
+                         : escapar(p.presentacion || 'sin presentación') + ' · ' + plata(p.precios.chino) + ' c/u') + '</div>';
 
       var der = document.createElement('div');
       der.className = 'cart-right';
@@ -1560,12 +1592,13 @@
       stepper.className = 'stepper';
       var menos = document.createElement('button');
       menos.className = 'st-btn'; menos.textContent = '−'; menos.setAttribute('aria-label', 'Quitar uno');
-      menos.onclick = function () { quitarUno(i.codigo); };
+      menos.onclick = function () { _pkFila ? cambiarGramos(i.codigo, -100) : quitarUno(i.codigo); };
       var cantEl = document.createElement('span');
-      cantEl.className = 'st-cant'; cantEl.textContent = i.cant;
+      cantEl.className = 'st-cant'; cantEl.textContent = _pkFila ? textoGramos(i.cant) : i.cant;
+      if (_pkFila) cantEl.style.fontSize = '.8rem';
       var mas = document.createElement('button');
-      mas.className = 'st-btn'; mas.textContent = '+'; mas.setAttribute('aria-label', 'Agregar uno');
-      mas.onclick = function () { sumarProducto(p); };
+      mas.className = 'st-btn'; mas.textContent = '+'; mas.setAttribute('aria-label', _pkFila ? 'Agregar 100 gramos' : 'Agregar uno');
+      mas.onclick = function () { _pkFila ? cambiarGramos(i.codigo, 100) : sumarProducto(p); };
       stepper.appendChild(menos); stepper.appendChild(cantEl); stepper.appendChild(mas);
 
       var sub = document.createElement('div');
@@ -1957,12 +1990,37 @@
     cantCodigo = String(p.codigo);
     var enCarrito = itemSuma(cantCodigo);
     document.getElementById('cant-nom').textContent = p.nombre || p.codigo;
-    document.getElementById('cant-precio').textContent = plata(p.precios.chino) + (p.presentacion ? ' · ' + p.presentacion : '');
-    document.getElementById('cant-sub').textContent = enCarrito
-      ? 'Ya tenés ' + enCarrito.cant + ' en la compra. La cantidad reemplaza el total.'
-      : '¿Cuántas unidades?';
+    var _pk = esPorKilo(cantCodigo);
+    document.getElementById('cant-precio').textContent = plata(p.precios.chino) + (_pk ? ' por kilo' : (p.presentacion ? ' · ' + p.presentacion : ''));
+    document.getElementById('cant-sub').textContent = _pk
+      ? (enCarrito ? 'Ya tenés ' + textoGramos(enCarrito.cant) + '. Poné los gramos totales.' : '¿Cuántos gramos? El precio es por kilo.')
+      : (enCarrito
+        ? 'Ya tenés ' + enCarrito.cant + ' en la compra. La cantidad reemplaza el total.'
+        : '¿Cuántas unidades?');
     var campo = document.getElementById('cant-valor');
-    campo.value = enCarrito ? enCarrito.cant : 1;
+    campo.value = enCarrito ? enCarrito.cant : (_pk ? 500 : 1);
+    campo.setAttribute('step', _pk ? '100' : '1');
+    try {
+      var _prev = document.getElementById('cant-equiv');
+      if (!_prev) {
+        _prev = document.createElement('div');
+        _prev.id = 'cant-equiv';
+        _prev.style.cssText = 'margin-top:6px;font-size:.95rem;font-weight:800;color:var(--accent);text-align:center;';
+        document.getElementById('cant-sub').parentNode.insertBefore(_prev, document.getElementById('cant-stepper') || null);
+      }
+      if (_pk) {
+        var _g = parseInt(campo.value, 10) || 0;
+        _prev.style.display = 'block';
+        _prev.textContent = textoGramos(_g) + ' = ' + plata(precioPorGramos(p.precios.chino, _g));
+        campo.oninput = function () {
+          var g = parseInt(campo.value, 10) || 0;
+          _prev.textContent = textoGramos(g) + ' = ' + plata(precioPorGramos(p.precios.chino, g));
+        };
+      } else {
+        _prev.style.display = 'none';
+        campo.oninput = null;
+      }
+    } catch (e) {}
     document.getElementById('cant-modal').classList.add('show');
     try { if (scanner && scanner.pause) scanner.pause(true); } catch (e) {}
     setTimeout(function () { try { campo.select(); } catch (e) {} }, 120);
@@ -2065,7 +2123,11 @@
     if (!p) { cerrarCantidad(); return; }
     fijarCantidad(p, n);
     vibrar();
-    avisar(n <= 0 ? 'Quitado de la compra' : (n === 1 ? '1 unidad' : n + ' unidades'));
+    if (esPorKilo(cantCodigo)) {
+      avisar(n <= 0 ? 'Quitado de la compra' : (textoGramos(n) + ' · ' + plata(precioPorGramos(p.precios.chino, n))));
+    } else {
+      avisar(n <= 0 ? 'Quitado de la compra' : (n === 1 ? '1 unidad' : n + ' unidades'));
+    }
     cerrarCantidad();
   }
 
