@@ -1,7 +1,7 @@
 /* Service worker de Precios del chino
    Estrategia: primero la red para el HTML (para tomar cambios),
    y cache como respaldo cuando no hay señal. */
-const VERSION = 'chino-2026-12-28-v41-horarios-cortados';
+const VERSION = 'chino-2026-12-28-v42-horario-corrido-si-falta-cierre';
 const CACHE = VERSION;
 
 const ARCHIVOS = [

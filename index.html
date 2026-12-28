@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-28-v41-horarios-cortados">
+<meta name="app-version" content="chino-2026-12-28-v42-horario-corrido-si-falta-cierre">
 <script>
 (function () {
   try {
@@ -998,7 +998,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-28-v41-horarios-cortados';
+  var VERSION = 'chino-2026-12-28-v42-horario-corrido-si-falta-cierre';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -3289,6 +3289,8 @@
   .nb-grupo .nb-turno-n{ width:15px; font-size:.68rem; font-weight:850; color:var(--dim); flex:none; text-align:center }
   .nb-grupo .nb-turno .d{ width:12px; font-size:.72rem; color:var(--muted); flex:none; text-align:center }
   .nb-quitar{ flex:none; width:30px; height:36px; border-radius:10px; background:rgba(239,68,68,.14); color:#fca5a5; border:1px solid rgba(239,68,68,.3); font-size:.78rem; padding:0 }
+  .nb-prev{ font-size:.7rem; color:#6ee7b7; font-weight:800; margin:0 0 9px; min-height:14px }
+  .nb-prev.vacia{ color:#fca5a5 }
   .nb-mas{ width:100%; margin:0 0 10px; padding:9px; border-radius:11px; background:rgba(46,224,143,.1); color:#b8f5d8; border:1px dashed rgba(46,224,143,.35); font-size:.75rem; font-weight:800 }
   .nb-est .txt{ flex:1 }
   .nb-dist{ font-size:.7rem; font-weight:800; color:#93a9c4; background:rgba(148,163,184,.1); border:1px solid var(--line); border-radius:999px; padding:4px 9px; white-space:nowrap }
@@ -3939,6 +3941,7 @@
       return '<div class="nb-grupo">' +
         '<div class="nb-grupo-t">' + titulo + '</div>' +
         filas +
+        '<div class="nb-prev" data-prev="' + g + '"></div>' +
         (cerrado ? '' : '<button type="button" class="nb-mas" data-mas="' + g + '">➕ Agregar otro turno</button>') +
         '<label class="nb-chk"><input type="checkbox" data-cerrado="' + g + '"' + (cerrado ? ' checked' : '') + '> Cerrado ese día</label>' +
       '</div>';
@@ -3946,7 +3949,22 @@
     document.getElementById('nbm-horarios').innerHTML =
       bloque('semana', 'Lunes a sábado') +
       bloque('domingo', 'Domingos y feriados') +
-      '<div class="nb-sub" style="margin:2px 0 0">Si cierra al mediodía, agregá un segundo turno. Los feriados usan el horario de domingo.</div>';
+      '<div class="nb-sub" style="margin:2px 0 0">Si cierra al mediodía, agregá un segundo turno. Si dejás un cierre vacío, sigue abierto hasta la próxima apertura o hasta el último cierre. Los feriados usan el horario de domingo.</div>';
+
+    pintarPrevio('semana');
+    pintarPrevio('domingo');
+    Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[type=time]'), function (inp) {
+      inp.addEventListener('input', function () {
+        leerHorariosDom();
+        pintarPrevio('semana');
+        pintarPrevio('domingo');
+      });
+      inp.addEventListener('change', function () {
+        leerHorariosDom();
+        pintarPrevio('semana');
+        pintarPrevio('domingo');
+      });
+    });
 
     Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios [data-cerrado]'), function (chk) {
       chk.addEventListener('change', function () {
@@ -3976,28 +3994,50 @@
       });
     });
   }
+  // v42: si un cierre queda vacio, el negocio sigue abierto hasta la proxima
+  // apertura o hasta el ultimo cierre que haya. Ej: abre 9:30, cierra vacio,
+  // abre vacio, cierra 21:30 => 9:30 a 21:30 de corrido.
+  function turnosInterpretados(g) {
+    var res = [], inicio = null;
+    (horEstado[g] || []).forEach(function (t) {
+      var a = t[0], c = t[1];
+      if (a != null) {
+        if (inicio != null && a > inicio) res.push([inicio, a]);
+        inicio = a;
+      }
+      if (c != null) {
+        if (inicio == null) return;          // un cierre suelto no alcanza para saber desde cuando
+        var fin = (c <= inicio) ? inicio + 60 : c;
+        res.push([inicio, fin]);
+        inicio = null;
+      }
+    });
+    res.sort(function (x, y) { return x[0] - y[0]; });
+    var limpio = [];
+    res.forEach(function (t) {
+      if (!limpio.length) { limpio.push([t[0], t[1]]); return; }
+      var ult = limpio[limpio.length - 1];
+      if (t[0] <= ult[1]) ult[1] = Math.max(ult[1], t[1]);
+      else limpio.push([t[0], t[1]]);
+    });
+    return limpio;
+  }
+  function textoPrevio(g) {
+    var t = turnosInterpretados(g);
+    if (!t.length) return '';
+    return t.map(function (x) { return horaDeMin(x[0]) + ' a ' + horaDeMin(x[1]); }).join('  ·  ');
+  }
+  function pintarPrevio(g) {
+    var el = document.querySelector('#nbm-horarios .nb-prev[data-prev="' + g + '"]');
+    if (!el) return;
+    var txt = textoPrevio(g);
+    el.textContent = txt ? ('Queda: ' + txt) : 'Sin horario cargado';
+    el.classList.toggle('vacia', !txt);
+  }
   function leerHorariosForm() {
     leerHorariosDom();
     var out = {};
-    function turnos(g) {
-      var res = [];
-      (horEstado[g] || []).forEach(function (t) {
-        var a = t[0], c = t[1];
-        if (a == null || c == null) return;
-        if (c <= a) c = a + 60;
-        res.push([a, c]);
-      });
-      res.sort(function (x, y) { return x[0] - y[0]; });
-      var limpio = [];
-      res.forEach(function (t) {
-        if (!limpio.length) { limpio.push(t); return; }
-        var ult = limpio[limpio.length - 1];
-        if (t[0] <= ult[1]) ult[1] = Math.max(ult[1], t[1]);
-        else limpio.push(t);
-      });
-      return limpio;
-    }
-    var sem = turnos('semana'), dom = turnos('domingo');
+    var sem = turnosInterpretados('semana'), dom = turnosInterpretados('domingo');
     if (sem.length) { for (var d = 1; d <= 6; d++) out[d] = sem; }
     if (dom.length) out[0] = dom;
     return out;
