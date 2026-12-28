@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-28-v40-comparar-por-codigo">
+<meta name="app-version" content="chino-2026-12-28-v41-horarios-cortados">
 <script>
 (function () {
   try {
@@ -998,7 +998,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-28-v40-comparar-por-codigo';
+  var VERSION = 'chino-2026-12-28-v41-horarios-cortados';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -3285,6 +3285,11 @@
   .nb-grupo input[type=time]:disabled{ opacity:.35 }
   .nb-chk{ display:flex; align-items:center; gap:7px; font-size:.76rem; color:var(--muted); font-weight:700; text-transform:none; letter-spacing:0 }
   .nb-chk input{ width:auto; margin:0 }
+  .nb-grupo .nb-turno{ display:flex; align-items:center; gap:7px; margin-bottom:8px }
+  .nb-grupo .nb-turno-n{ width:15px; font-size:.68rem; font-weight:850; color:var(--dim); flex:none; text-align:center }
+  .nb-grupo .nb-turno .d{ width:12px; font-size:.72rem; color:var(--muted); flex:none; text-align:center }
+  .nb-quitar{ flex:none; width:30px; height:36px; border-radius:10px; background:rgba(239,68,68,.14); color:#fca5a5; border:1px solid rgba(239,68,68,.3); font-size:.78rem; padding:0 }
+  .nb-mas{ width:100%; margin:0 0 10px; padding:9px; border-radius:11px; background:rgba(46,224,143,.1); color:#b8f5d8; border:1px dashed rgba(46,224,143,.35); font-size:.75rem; font-weight:800 }
   .nb-est .txt{ flex:1 }
   .nb-dist{ font-size:.7rem; font-weight:800; color:#93a9c4; background:rgba(148,163,184,.1); border:1px solid var(--line); border-radius:999px; padding:4px 9px; white-space:nowrap }
   .nb-btns{ display:flex; gap:8px; margin-top:10px }
@@ -3887,56 +3892,114 @@
     var hh = Math.floor(m / 60), mm = m % 60;
     return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
   }
+  // v41: horarios con varios turnos por dia (horario cortado al mediodia)
+  var horEstado = { semana: [[null, null]], domingo: [[null, null]] };
+
+  function turnosDesdeHorario(iv) {
+    if (!iv || !iv.length) return [[null, null]];
+    return iv.map(function (t) { return [t[0], t[1]]; });
+  }
+  function leerHorariosDom() {
+    ['semana', 'domingo'].forEach(function (g) {
+      var filas = document.querySelectorAll('#nbm-horarios .nb-turno[data-grupo="' + g + '"]');
+      if (!filas.length) return;
+      horEstado[g] = Array.prototype.map.call(filas, function (f) {
+        var a = f.querySelector('input[data-campo="abre"]');
+        var c = f.querySelector('input[data-campo="cierra"]');
+        return [minDeHora(a ? a.value : ''), minDeHora(c ? c.value : '')];
+      });
+      if (!horEstado[g] || !horEstado[g].length) horEstado[g] = [[null, null]];
+    });
+  }
+  function grupoCerrado(g) {
+    var t = horEstado[g] || [];
+    for (var i = 0; i < t.length; i++) if (t[i][0] != null || t[i][1] != null) return false;
+    return true;
+  }
   function pintarHorariosForm(n) {
     var hor = (n && n.horarios) || {};
     var sem = hor[1] || hor[2] || hor[3] || hor[4] || hor[5] || hor[6] || null;
     var dom = hor[0] || null;
-    function bloque(id, titulo, iv) {
-      var abre = (iv && iv.length) ? horaDeMin(iv[0][0]) : '';
-      var cierra = (iv && iv.length) ? horaDeMin(iv[iv.length - 1][1]) : '';
-      var cerrado = !iv || !iv.length;
-      var dis = cerrado ? ' disabled' : '';
+    horEstado = { semana: turnosDesdeHorario(sem), domingo: turnosDesdeHorario(dom) };
+    pintarHorariosForm2();
+  }
+  function pintarHorariosForm2() {
+    function bloque(g, titulo) {
+      var turnos = horEstado[g] || [[null, null]];
+      var cerrado = grupoCerrado(g);
+      var filas = turnos.map(function (t, i) {
+        return '<div class="nb-turno" data-grupo="' + g + '">' +
+          '<span class="nb-turno-n">' + (i + 1) + '</span>' +
+          '<input type="time" data-campo="abre" value="' + (t[0] != null ? horaDeMin(t[0]) : '') + '"' + (cerrado ? ' disabled' : '') + '>' +
+          '<span class="d">a</span>' +
+          '<input type="time" data-campo="cierra" value="' + (t[1] != null ? horaDeMin(t[1]) : '') + '"' + (cerrado ? ' disabled' : '') + '>' +
+          ((turnos.length > 1 && !cerrado) ? '<button type="button" class="nb-quitar" data-quitar="' + g + '" data-i="' + i + '">✕</button>' : '') +
+        '</div>';
+      }).join('');
       return '<div class="nb-grupo">' +
         '<div class="nb-grupo-t">' + titulo + '</div>' +
-        '<div class="fila-h">' +
-          '<span class="d">Abre</span><input type="time" data-g="' + id + '" data-campo="abre" value="' + abre + '"' + dis + '>' +
-          '<span class="d">Cierra</span><input type="time" data-g="' + id + '" data-campo="cierra" value="' + cierra + '"' + dis + '>' +
-        '</div>' +
-        '<label class="nb-chk"><input type="checkbox" data-g="' + id + '" data-campo="cerrado"' + (cerrado ? ' checked' : '') + '> Cerrado ese día</label>' +
+        filas +
+        (cerrado ? '' : '<button type="button" class="nb-mas" data-mas="' + g + '">➕ Agregar otro turno</button>') +
+        '<label class="nb-chk"><input type="checkbox" data-cerrado="' + g + '"' + (cerrado ? ' checked' : '') + '> Cerrado ese día</label>' +
       '</div>';
     }
-    var html = bloque('semana', 'Lunes a sábado', sem) +
-               bloque('domingo', 'Domingos y feriados', dom) +
-               '<div class="nb-sub" style="margin:2px 0 0">Los feriados usan el horario de domingo.</div>';
-    document.getElementById('nbm-horarios').innerHTML = html;
-    Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[data-campo="cerrado"]'), function (chk) {
+    document.getElementById('nbm-horarios').innerHTML =
+      bloque('semana', 'Lunes a sábado') +
+      bloque('domingo', 'Domingos y feriados') +
+      '<div class="nb-sub" style="margin:2px 0 0">Si cierra al mediodía, agregá un segundo turno. Los feriados usan el horario de domingo.</div>';
+
+    Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios [data-cerrado]'), function (chk) {
       chk.addEventListener('change', function () {
-        var g = chk.getAttribute('data-g');
-        Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[data-g="' + g + '"]'), function (inp) {
-          if (inp.getAttribute('data-campo') === 'cerrado') return;
-          inp.disabled = chk.checked;
-          if (chk.checked) inp.value = '';
-        });
+        var g = chk.getAttribute('data-cerrado');
+        leerHorariosDom();
+        horEstado[g] = [[null, null]];
+        pintarHorariosForm2();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios [data-mas]'), function (b) {
+      b.addEventListener('click', function () {
+        var g = b.getAttribute('data-mas');
+        leerHorariosDom();
+        if ((horEstado[g] || []).length >= 4) { aviso('Máximo cuatro turnos por día', 1800); return; }
+        horEstado[g].push([null, null]);
+        pintarHorariosForm2();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios [data-quitar]'), function (b) {
+      b.addEventListener('click', function () {
+        var g = b.getAttribute('data-quitar');
+        var k = parseInt(b.getAttribute('data-i'), 10) || 0;
+        leerHorariosDom();
+        horEstado[g].splice(k, 1);
+        if (!horEstado[g].length) horEstado[g] = [[null, null]];
+        pintarHorariosForm2();
       });
     });
   }
   function leerHorariosForm() {
+    leerHorariosDom();
     var out = {};
-    function grupo(id) {
-      var abre = null, cierra = null, cerrado = false;
-      Array.prototype.forEach.call(document.querySelectorAll('#nbm-horarios input[data-g="' + id + '"]'), function (inp) {
-        var c = inp.getAttribute('data-campo');
-        if (c === 'abre') abre = minDeHora(inp.value);
-        else if (c === 'cierra') cierra = minDeHora(inp.value);
-        else if (c === 'cerrado') cerrado = inp.checked;
+    function turnos(g) {
+      var res = [];
+      (horEstado[g] || []).forEach(function (t) {
+        var a = t[0], c = t[1];
+        if (a == null || c == null) return;
+        if (c <= a) c = a + 60;
+        res.push([a, c]);
       });
-      if (cerrado || abre == null || cierra == null) return null;
-      if (cierra <= abre) cierra = abre + 60;
-      return [[abre, cierra]];
+      res.sort(function (x, y) { return x[0] - y[0]; });
+      var limpio = [];
+      res.forEach(function (t) {
+        if (!limpio.length) { limpio.push(t); return; }
+        var ult = limpio[limpio.length - 1];
+        if (t[0] <= ult[1]) ult[1] = Math.max(ult[1], t[1]);
+        else limpio.push(t);
+      });
+      return limpio;
     }
-    var sem = grupo('semana'), dom = grupo('domingo');
-    if (sem) { for (var d = 1; d <= 6; d++) out[d] = sem; }
-    if (dom) out[0] = dom;
+    var sem = turnos('semana'), dom = turnos('domingo');
+    if (sem.length) { for (var d = 1; d <= 6; d++) out[d] = sem; }
+    if (dom.length) out[0] = dom;
     return out;
   }
 
