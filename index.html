@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-27-v38-cortes-con-foto">
+<meta name="app-version" content="chino-2026-12-28-v39-precios-por-negocio">
 <script>
 (function () {
   try {
@@ -350,6 +350,8 @@
   .aviso.show { transform: translateY(0); }
   #scanner-wrap { display: none; position: fixed; inset: 0; background: #000; z-index: 100; }
   #reader { width: 100%; height: 100%; }
+  .btn.on { border-color: #2ee08f; color: #b8f5d8; box-shadow: inset 0 0 0 1px rgba(46,224,143,.35); }
+  #scanner-info { flex: 1; font-size: .78rem; font-weight: 800; color: #b8f5d8; text-align: left; padding-left: 4px; line-height: 1.25; }
   #scanner-bar {
     position: fixed; bottom: 0; left: 0; right: 0; padding: 16px;
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
@@ -971,7 +973,7 @@
 <input type="file" id="archivo-respaldo" accept="application/json,.json" style="display:none">
 <div id="scanner-wrap">
   <div id="reader"></div>
-  <div id="scanner-bar"><button id="btn-cerrar-scanner">Cerrar</button></div>
+  <div id="scanner-bar"><span id="scanner-info"></span><button id="btn-cerrar-scanner">Cerrar</button></div>
   <div id="caja-bar">
     <div class="cb-row">
       <div class="cb-info">
@@ -996,7 +998,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-27-v38-cortes-con-foto';
+  var VERSION = 'chino-2026-12-28-v39-precios-por-negocio';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -2139,9 +2141,12 @@
     document.getElementById('scanner-wrap').style.display = 'none';
     document.getElementById('caja-bar').classList.remove('show');
     document.getElementById('scanner-bar').style.display = 'flex';
+    var info = document.getElementById('scanner-info');
+    if (info) info.textContent = '';
   }
   function cerrarScanner(irACompra) {
     ocultarScannerUI();
+    if (modoScan === 'relevar' && window.__negocios && window.__negocios.terminarSesion) window.__negocios.terminarSesion();
     if (irACompra) { ir('v-suma'); }
     if (!scanner) { escaneando = false; return; }
     scanner.stop().then(function () {
@@ -2397,6 +2402,7 @@
     codigo = String(codigo || '').trim();
     if (!codigo) return;
     if (modo === 'negocio') { if (window.__negocios) window.__negocios.recibirCodigo(codigo); return; }
+    if (modo === 'relevar') { if (window.__negocios) window.__negocios.recibirCodigoRelevar(codigo); return; }
     if (modo === 'editar') { ir('v-editar'); abrirFormulario(codigo, porCodigo(codigo)); return; }
     if (modo === 'comparar') { pintarComparar(codigo); return; }
     ir('v-escanear');
@@ -2801,6 +2807,31 @@
   // ---------- navegación ----------
   // v28: el modulo de negocios (script aparte) necesita estas funciones
   window.ir = ir;
+  window.__esPorKilo = esPorKilo;
+  window.__nombreDeCodigo = function (codigo) {
+    var p = porCodigo(codigo);
+    return p ? (p.nombre || '') : '';
+  };
+  // precios de los tres negocios de siempre para un codigo
+  window.__preciosFijos = function (codigo) {
+    var p = porCodigo(codigo);
+    if (!p || !p.precios) return [];
+    var out = [];
+    [['chino', 'Chino', '🏪'], ['mily', 'Mily', '🛍️'], ['chela', 'Chela', '🧺']].forEach(function (t) {
+      var v = p.precios[t[0]];
+      if (precioValido(v)) out.push({ negocio: t[1], emoji: t[2], precio: Number(v), porKilo: esPorKilo(codigo) });
+    });
+    return out;
+  };
+  // todos los productos con algun precio de Chino, Mily o Chela (para la comparacion)
+  window.__catalogoFijo = function () {
+    var out = [];
+    productos.forEach(function (p) {
+      var lista = window.__preciosFijos(p.codigo);
+      if (lista.length) out.push({ codigo: String(p.codigo), nombre: p.nombre || '', precios: lista });
+    });
+    return out;
+  };
   window.abrirScanner = abrirScanner;
   window.avisar = avisar;
   document.querySelectorAll('[data-ir]').forEach(function (b) {
@@ -3340,10 +3371,11 @@
     <div class="card-tit">Precios relevados</div>
     <div class="nombre" id="nd-items-tit">0 productos</div>
     <div class="fila" style="margin-top:12px">
-      <button class="btn btn-principal" id="nd-escanear"><span>📷</span> Escanear producto</button>
+      <button class="btn btn-principal" id="nd-escanear"><span>📷</span> Escanear precios acá</button>
     </div>
     <div class="fila" style="margin-top:10px">
       <button class="btn btn-sec" id="nd-mano"><span>➕</span> Cargar a mano</button>
+      <button class="btn btn-sec" id="nd-comparar"><span>⚖️</span> Comparar</button>
     </div>
     <div id="nd-items" style="margin-top:12px"></div>
   </div>
@@ -3399,7 +3431,7 @@
     <label>Nombre</label>
     <input type="text" id="nbi-nombre" placeholder="Ej: Agua mineral 500 ml">
 
-    <label>Precio</label>
+    <label id="nbi-precio-lbl">Precio</label>
     <input type="number" id="nbi-precio" inputmode="decimal" placeholder="0">
 
     <div class="nb-acciones">
@@ -3413,7 +3445,11 @@
 <div class="nb-modal" id="nb-modal-cmp">
   <div class="nb-sheet">
     <h3>Comparar precios</h3>
-    <div class="sub">Mismo producto en distintos negocios. El más barato queda marcado.</div>
+    <div class="sub">Mismo producto en todos los negocios. Elegí si querés verlo por precio o por cercanía.</div>
+    <div class="fila" style="margin:0 0 10px">
+      <button class="btn btn-sec on" id="nbc-orden-precio">💲 Más barato</button>
+      <button class="btn btn-sec" id="nbc-orden-dist">📍 Más cerca</button>
+    </div>
     <input type="text" id="nbc-buscar" placeholder="Filtrar por producto o código">
     <div id="nbc-lista" style="margin-top:12px"></div>
     <div class="nb-acciones">
@@ -3438,6 +3474,7 @@
   var itemEditando = null;
   var emojiElegido = '🏪';
   var coordsForm = null;
+  var sesionRelevar = false;   // v39: escaneo continuo de precios en un negocio
 
   function esc(t) {
     return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
@@ -3780,7 +3817,7 @@
       }).map(function (it) {
         return '<div class="nb-item">' +
           '<span class="nom">' + esc(it.nombre || 'Producto') + '<br><span class="cod">' + esc(it.cod || '') + '</span></span>' +
-          '<span class="pre">' + plata(it.precio) + '</span>' +
+          '<span class="pre">' + plata(it.precio) + (it.porKilo ? '<span style="font-size:.62rem;color:#94a3b8"> /kg</span>' : '') + '</span>' +
           '<button class="del" data-nb-delitem="' + esc(it.cod) + '">🗑</button>' +
         '</div>';
       }).join('');
@@ -3961,16 +3998,66 @@
 
   // ---------- items ----------
   function abrirFormItem(codigo, nombreSugerido) {
-    document.getElementById('nbi-titulo').textContent = 'Agregar producto';
-    document.getElementById('nbi-sub').textContent = negocioActual ? ('Para ' + negocioActual.nombre) : '';
+    var porKilo = false;
+    try { porKilo = !!(window.__esPorKilo && window.__esPorKilo(codigo)); } catch (e) {}
+    document.getElementById('nbi-titulo').textContent = 'Precio en ' + (negocioActual ? negocioActual.nombre : 'el negocio');
+    document.getElementById('nbi-sub').textContent = porKilo
+      ? 'Carne por kilo: poné el precio del kilo en este negocio.'
+      : 'Este precio queda guardado solo para este negocio.';
     document.getElementById('nbi-cod').value = codigo || '';
     document.getElementById('nbi-nombre').value = nombreSugerido || '';
     document.getElementById('nbi-precio').value = '';
+    var lbl = document.getElementById('nbi-precio-lbl');
+    if (lbl) lbl.textContent = porKilo ? 'Precio por kilo' : 'Precio';
     document.getElementById('nb-modal-item').classList.add('show');
     setTimeout(function () {
-      var foco = (codigo ? document.getElementById('nbi-nombre') : document.getElementById('nbi-cod'));
+      var foco = nombreSugerido
+        ? document.getElementById('nbi-precio')
+        : (codigo ? document.getElementById('nbi-nombre') : document.getElementById('nbi-cod'));
       if (foco) foco.focus();
     }, 120);
+  }
+  // v39: nombre probable para el codigo escaneado
+  function autocompletarNombreItem(codigo) {
+    var cod = String(codigo || '').trim();
+    if (!/^[0-9]{8,14}$/.test(cod)) return;
+    fetch('https://world.openfoodfacts.org/api/v2/product/' + cod + '.json?fields=product_name,product_name_es,brands')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var pr = d && d.product;
+        if (!pr) return;
+        var campo = document.getElementById('nbi-nombre');
+        if (!campo || campo.value.trim()) return;
+        var nombre = String(pr.product_name_es || pr.product_name || '').trim();
+        if (!nombre) return;
+        campo.value = nombre;
+        var precio = document.getElementById('nbi-precio');
+        if (precio) precio.focus();
+      }).catch(function () {});
+  }
+  function pintarInfoScanner() {
+    var el = document.getElementById('scanner-info');
+    if (!el) return;
+    if (!sesionRelevar || !negocioActual) { el.textContent = ''; return; }
+    var n = (negocioActual.items || []).length;
+    el.textContent = 'Relevando en ' + (negocioActual.nombre || 'el negocio') + '\n' +
+                     n + (n === 1 ? ' precio guardado' : ' precios guardados');
+  }
+  function recibirCodigoRelevar(codigo) {
+    if (!negocioActual) { aviso('Abrí un negocio primero', 2400); return; }
+    sesionRelevar = true;
+    var nom = '';
+    try { if (window.__nombreDeCodigo) nom = window.__nombreDeCodigo(codigo) || ''; } catch (e) {}
+    abrirFormItem(codigo, nom);
+    if (!nom) autocompletarNombreItem(codigo);
+    pintarInfoScanner();
+  }
+  function terminarSesion() {
+    if (!sesionRelevar) return;
+    sesionRelevar = false;
+    pintarInfoScanner();
+    pintarDetalle();
+    pintarLista();
   }
   function guardarItem() {
     if (!negocioActual) return;
@@ -3983,38 +4070,68 @@
     var items = negocioActual.items || [];
     var prev = null;
     for (var i = 0; i < items.length; i++) if (String(items[i].cod) === cod) prev = items[i];
+    var pk = false;
+    try { pk = !!(window.__esPorKilo && window.__esPorKilo(cod)); } catch (e) {}
     if (prev) {
       prev.nombre = nombre;
       prev.precio = precio;
+      prev.porKilo = pk;
       prev.fecha = new Date().toISOString();
     } else {
-      items.push({ cod: cod, nombre: nombre, precio: precio, fecha: new Date().toISOString() });
+      items.push({ cod: cod, nombre: nombre, precio: precio, porKilo: pk, fecha: new Date().toISOString() });
     }
     negocioActual.items = items;
     guardarLocal();
     subirNube(negocioActual);
     cerrarModal('nb-modal-item');
-    aviso('Precio guardado', 1600);
+    var cuantos = items.length;
+    aviso('Guardado en ' + (negocioActual.nombre || 'el negocio') + ' · ' +
+          cuantos + (cuantos === 1 ? ' precio' : ' precios'), 1600);
     pintarDetalle();
     pintarLista();
+    pintarInfoScanner();
+    if (sesionRelevar) {
+      setTimeout(function () {
+        if (!sesionRelevar) return;
+        if (window.abrirScanner) window.abrirScanner('relevar');
+        pintarInfoScanner();
+      }, 450);
+    }
   }
   function recibirCodigo(codigo) {
     abrirFormItem(codigo, '');
   }
 
   // ---------- comparar ----------
-  function pintarComparar(filtro) {
+  var ordenCmp = 'precio';
+  function pintarComparar(filtro, orden) {
+    if (orden) ordenCmp = orden;
     var cont = document.getElementById('nbc-lista');
     if (!cont) return;
     var f = String(filtro || '').toLowerCase().trim();
     var mapa = {};
+    function agregar(cod, nombre, negocio, emoji, precio, km, porKilo) {
+      var k = String(cod || nombre);
+      if (!mapa[k]) mapa[k] = { cod: cod, nombre: nombre, precios: [] };
+      if (!mapa[k].nombre && nombre) mapa[k].nombre = nombre;
+      mapa[k].precios.push({ negocio: negocio, emoji: emoji, precio: Number(precio) || 0, km: km, porKilo: !!porKilo });
+    }
+    // precios relevados en los negocios del barrio
     negocios.forEach(function (n) {
       (n.items || []).forEach(function (it) {
-        var k = String(it.cod || it.nombre);
-        if (!mapa[k]) mapa[k] = { cod: it.cod, nombre: it.nombre, precios: [] };
-        mapa[k].precios.push({ negocio: n.nombre, emoji: n.emoji || '🏪', precio: Number(it.precio) || 0, km: distanciaKm(miPos, n) });
+        agregar(it.cod, it.nombre, n.nombre, n.emoji || '🏪', it.precio, distanciaKm(miPos, n), it.porKilo);
       });
     });
+    // y los tres de siempre (Chino, Mily, Chela)
+    try {
+      var fijos = (window.__catalogoFijo && window.__catalogoFijo()) || [];
+      fijos.forEach(function (pr) {
+        pr.precios.forEach(function (pf) {
+          agregar(pr.codigo, pr.nombre, pf.negocio, pf.emoji, pf.precio, null, pf.porKilo);
+        });
+      });
+    } catch (e) {}
+
     var grupos = Object.keys(mapa).map(function (k) { return mapa[k]; });
     if (f) grupos = grupos.filter(function (g) {
       return (g.nombre || '').toLowerCase().indexOf(f) >= 0 || String(g.cod || '').indexOf(f) >= 0;
@@ -4025,18 +4142,30 @@
       return;
     }
     cont.innerHTML = grupos.map(function (g) {
-      g.precios.sort(function (a, b) { return a.precio - b.precio; });
-      var mejor = g.precios[0];
-      var filas = g.precios.map(function (p) {
-        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:.76rem">' +
-          '<span>' + esc(p.emoji) + ' ' + esc(p.negocio) + ' <span style="color:#64748b">· ' + textoDistancia(p.km) + '</span></span>' +
-          '<span style="font-weight:850;color:' + (p === mejor ? '#6ee7b7' : '#cbd5e1') + '">' + plata(p.precio) + '</span>' +
+      var barato = g.precios.slice().sort(function (a, b) { return a.precio - b.precio; })[0];
+      var ordenados = g.precios.slice().sort(function (a, b) {
+        if (ordenCmp === 'distancia') {
+          var ka = a.km == null ? 1e9 : a.km, kb = b.km == null ? 1e9 : b.km;
+          if (ka !== kb) return ka - kb;
+        }
+        return a.precio - b.precio;
+      });
+      var filas = ordenados.map(function (p) {
+        var esBarato = p === barato;
+        var dist = p.km == null ? '' : ' <span style="color:#64748b">· ' + textoDistancia(p.km) + '</span>';
+        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:.76rem;gap:8px">' +
+          '<span style="min-width:0">' + esc(p.emoji) + ' ' + esc(p.negocio) + dist +
+            (esBarato && g.precios.length > 1 ? ' <span style="color:#6ee7b7;font-weight:800">· más barato</span>' : '') +
+          '</span>' +
+          '<span style="font-weight:850;white-space:nowrap;color:' + (esBarato ? '#6ee7b7' : '#cbd5e1') + '">' +
+            plata(p.precio) + (p.porKilo ? '<span style="font-size:.62rem;color:#94a3b8"> /kg</span>' : '') +
+          '</span>' +
         '</div>';
       }).join('');
       return '<div class="nb-cmp" style="display:block">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
           '<div><div style="font-weight:800">' + esc(g.nombre) + '</div><div class="cod" style="font-family:ui-monospace,monospace;font-size:.64rem;color:#64748b">' + esc(g.cod || '') + '</div></div>' +
-          (g.precios.length > 1 ? '<span class="mejor">más barato: ' + esc(mejor.negocio) + '</span>' : '') +
+          (g.precios.length > 1 ? '<span class="mejor">' + esc(barato.negocio) + ' ' + plata(barato.precio) + '</span>' : '') +
         '</div>' +
         '<div style="margin-top:6px">' + filas + '</div>' +
       '</div>';
@@ -4074,6 +4203,27 @@
       var inp = document.getElementById('nbc-buscar');
       if (inp) inp.value = '';
       document.getElementById('nb-modal-cmp').classList.add('show');
+    });
+    var ndCmp = document.getElementById('nd-comparar');
+    if (ndCmp) ndCmp.addEventListener('click', function () {
+      pintarComparar('');
+      var inp = document.getElementById('nbc-buscar');
+      if (inp) inp.value = '';
+      document.getElementById('nb-modal-cmp').classList.add('show');
+    });
+    var bOrdP = document.getElementById('nbc-orden-precio');
+    var bOrdD = document.getElementById('nbc-orden-dist');
+    function marcarOrden() {
+      if (bOrdP) bOrdP.classList.toggle('on', ordenCmp === 'precio');
+      if (bOrdD) bOrdD.classList.toggle('on', ordenCmp === 'distancia');
+    }
+    if (bOrdP) bOrdP.addEventListener('click', function () {
+      ordenCmp = 'precio'; marcarOrden();
+      pintarComparar(document.getElementById('nbc-buscar').value);
+    });
+    if (bOrdD) bOrdD.addEventListener('click', function () {
+      ordenCmp = 'distancia'; marcarOrden();
+      pintarComparar(document.getElementById('nbc-buscar').value);
     });
     var bUbi = document.getElementById('nb-pedir-ubi');
     if (!miPos) { miPos = leerPosCache() || posFija(); }
@@ -4123,7 +4273,10 @@
     });
 
     var nbiCancelar = document.getElementById('nbi-cancelar');
-    if (nbiCancelar) nbiCancelar.addEventListener('click', function () { cerrarModal('nb-modal-item'); });
+    if (nbiCancelar) nbiCancelar.addEventListener('click', function () {
+      cerrarModal('nb-modal-item');
+      if (sesionRelevar) terminarSesion();
+    });
     var nbiGuardar = document.getElementById('nbi-guardar');
     if (nbiGuardar) nbiGuardar.addEventListener('click', guardarItem);
 
@@ -4134,7 +4287,9 @@
 
     var ndEsc = document.getElementById('nd-escanear');
     if (ndEsc) ndEsc.addEventListener('click', function () {
-      if (window.abrirScanner) window.abrirScanner('negocio');
+      if (!negocioActual) return;
+      sesionRelevar = true;
+      if (window.abrirScanner) { window.abrirScanner('relevar'); pintarInfoScanner(); }
       else abrirFormItem('', '');
     });
     var ndMano = document.getElementById('nd-mano');
@@ -4196,6 +4351,9 @@
     pintarLista: pintarLista,
     pintarDetalle: pintarDetalle,
     recibirCodigo: recibirCodigo,
+    recibirCodigoRelevar: recibirCodigoRelevar,
+    terminarSesion: terminarSesion,
+    pintarComparar: pintarComparar,
     pedirUbicacion: pedirUbicacion
   };
 
