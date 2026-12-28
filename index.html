@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-28-v39-precios-por-negocio">
+<meta name="app-version" content="chino-2026-12-28-v40-comparar-por-codigo">
 <script>
 (function () {
   try {
@@ -998,7 +998,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-28-v39-precios-por-negocio';
+  var VERSION = 'chino-2026-12-28-v40-comparar-por-codigo';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1317,8 +1317,17 @@
       return false;
     }
   }
+  // v40: los diez cortes que se cargan solos no cuentan como datos propios;
+  // si el telefono esta vacio se baja todo de la nube igual.
+  function hayDatosPropios() {
+    if (historial.length) return true;
+    for (var i = 0; i < productos.length; i++) {
+      if (!corteDe(productos[i].codigo)) return true;
+    }
+    return false;
+  }
   async function nubeArranque() {
-    if (productos.length || historial.length) { programarSubidaNube(); return; }
+    if (hayDatosPropios()) { programarSubidaNube(); return; }
     await bajarNube(false);
   }
   function sincronizarHistorial() {
@@ -2808,6 +2817,10 @@
   // v28: el modulo de negocios (script aparte) necesita estas funciones
   window.ir = ir;
   window.__esPorKilo = esPorKilo;
+  window.__fotoDe = function (codigo) { return fotoDe(codigo); };
+  window.__productosTodos = function () {
+    return productos.map(function (p) { return { codigo: String(p.codigo), nombre: p.nombre || '' }; });
+  };
   window.__nombreDeCodigo = function (codigo) {
     var p = porCodigo(codigo);
     return p ? (p.nombre || '') : '';
@@ -3445,7 +3458,7 @@
 <div class="nb-modal" id="nb-modal-cmp">
   <div class="nb-sheet">
     <h3>Comparar precios</h3>
-    <div class="sub">Mismo producto en todos los negocios. Elegí si querés verlo por precio o por cercanía.</div>
+    <div class="sub">Se agrupa por código de barra: si el código coincide, el mismo producto aparece junto con todos los negocios. Elegí verlo por precio o por cercanía.</div>
     <div class="fila" style="margin:0 0 10px">
       <button class="btn btn-sec on" id="nbc-orden-precio">💲 Más barato</button>
       <button class="btn btn-sec" id="nbc-orden-dist">📍 Más cerca</button>
@@ -4061,7 +4074,7 @@
   }
   function guardarItem() {
     if (!negocioActual) return;
-    var cod = document.getElementById('nbi-cod').value.trim();
+    var cod = document.getElementById('nbi-cod').value.replace(/\s+/g, '').trim();
     var nombre = document.getElementById('nbi-nombre').value.trim();
     var precio = parseFloat(document.getElementById('nbi-precio').value);
     if (!cod) { aviso('Falta el código', 2200); return; }
@@ -4104,18 +4117,64 @@
 
   // ---------- comparar ----------
   var ordenCmp = 'precio';
+
+  // el mismo codigo escrito distinto tiene que caer en el mismo grupo
+  function normCodigo(c) {
+    var s = String(c == null ? '' : c).replace(/\s+/g, '').trim();
+    if (!s) return '';
+    if (/^\d+$/.test(s)) {
+      var n = s.replace(/^0+/, '');
+      return 'b:' + (n || '0');
+    }
+    return 'b:' + s.toLowerCase();
+  }
+  function normNombre(t) {
+    var s = String(t || '').toLowerCase();
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {}
+    return s.replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
   function pintarComparar(filtro, orden) {
     if (orden) ordenCmp = orden;
     var cont = document.getElementById('nbc-lista');
     if (!cont) return;
     var f = String(filtro || '').toLowerCase().trim();
+
+    // nombre y foto canonicos: lo que el usuario ya tiene cargado en su lista
+    var canon = {}, canonCod = {}, porNombre = {};
+    try {
+      ((window.__productosTodos && window.__productosTodos()) || []).forEach(function (p) {
+        var k = normCodigo(p.codigo);
+        if (!k) return;
+        if (!canon[k] && p.nombre) canon[k] = p.nombre;
+        if (!canonCod[k]) canonCod[k] = String(p.codigo);
+        var nn = normNombre(p.nombre);
+        if (nn && !porNombre[nn]) porNombre[nn] = k;
+      });
+    } catch (e) {}
+    var fotoDe = (window.__fotoDe) || function () { return ''; };
+
     var mapa = {};
-    function agregar(cod, nombre, negocio, emoji, precio, km, porKilo) {
-      var k = String(cod || nombre);
-      if (!mapa[k]) mapa[k] = { cod: cod, nombre: nombre, precios: [] };
-      if (!mapa[k].nombre && nombre) mapa[k].nombre = nombre;
-      mapa[k].precios.push({ negocio: negocio, emoji: emoji, precio: Number(precio) || 0, km: km, porKilo: !!porKilo });
+    function claveDe(cod, nombre) {
+      var k = normCodigo(cod);
+      if (k) return k;
+      var nn = normNombre(nombre);
+      if (nn && porNombre[nn]) return porNombre[nn];   // sin codigo: se une por nombre
+      return nn ? ('n:' + nn) : '';
     }
+    function agregar(cod, nombre, negocio, emoji, precio, km, porKilo) {
+      var k = claveDe(cod, nombre);
+      if (!k) return;
+      if (!mapa[k]) mapa[k] = { cod: cod, nombre: nombre, precios: [] };
+      var g = mapa[k];
+      if (!g.nombre && nombre) g.nombre = nombre;
+      if (canon[k]) g.nombre = canon[k];
+      if (canonCod[k]) g.cod = canonCod[k];
+      // un solo precio por negocio: si hay dos, queda el ultimo
+      g.precios = g.precios.filter(function (x) { return x.negocio !== negocio; });
+      g.precios.push({ negocio: negocio, emoji: emoji, precio: Number(precio) || 0, km: km, porKilo: !!porKilo });
+    }
+
     // precios relevados en los negocios del barrio
     negocios.forEach(function (n) {
       (n.items || []).forEach(function (it) {
@@ -4162,9 +4221,17 @@
           '</span>' +
         '</div>';
       }).join('');
+      var foto = '';
+      try { foto = fotoDe(g.cod) || ''; } catch (e) {}
       return '<div class="nb-cmp" style="display:block">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">' +
-          '<div><div style="font-weight:800">' + esc(g.nombre) + '</div><div class="cod" style="font-family:ui-monospace,monospace;font-size:.64rem;color:#64748b">' + esc(g.cod || '') + '</div></div>' +
+          '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
+            (foto ? '<img src="' + esc(foto) + '" alt="" style="width:36px;height:36px;border-radius:10px;object-fit:cover;flex:none;background:#16223a">' : '') +
+            '<div style="min-width:0">' +
+              '<div style="font-weight:800">' + esc(g.nombre) + '</div>' +
+              '<div class="cod" style="font-family:ui-monospace,monospace;font-size:.64rem;color:#64748b">' + esc(g.cod || '') + '</div>' +
+            '</div>' +
+          '</div>' +
           (g.precios.length > 1 ? '<span class="mejor">' + esc(barato.negocio) + ' ' + plata(barato.precio) + '</span>' : '') +
         '</div>' +
         '<div style="margin-top:6px">' + filas + '</div>' +
