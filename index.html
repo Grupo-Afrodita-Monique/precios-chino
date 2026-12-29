@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-29-v44-compra-por-negocio">
+<meta name="app-version" content="chino-2026-12-29-v45-mas-liviano">
 <script>
 (function () {
   try {
@@ -38,8 +38,6 @@
 <link rel="icon" href="icon-192.png">
 <title>Precios del chino</title>
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-<script src="https://unpkg.com/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <style>
   :root {
     --bg: #080d18;
@@ -1028,7 +1026,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-29-v44-compra-por-negocio';
+  var VERSION = 'chino-2026-12-29-v45-mas-liviano';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -2282,6 +2280,33 @@
   }
 
   // ---------- escáner ----------
+  // ---------- v45: las librerias se bajan recien cuando hacen falta ----------
+  var _libs = {};
+  function cargarLib(src) {
+    if (_libs[src]) return _libs[src];
+    _libs[src] = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { res(true); };
+      s.onerror = function () { _libs[src] = null; rej(new Error('no cargo')); };
+      document.head.appendChild(s);
+    });
+    return _libs[src];
+  }
+  function asegurarLector() {
+    if (typeof Html5Qrcode !== 'undefined') return Promise.resolve(true);
+    return cargarLib('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js')
+      .then(function () { return typeof Html5Qrcode !== 'undefined'; })
+      .catch(function () { return false; });
+  }
+  function asegurarBarcode() {
+    if (typeof JsBarcode !== 'undefined') return Promise.resolve(true);
+    return cargarLib('https://unpkg.com/jsbarcode@3.11.6/dist/JsBarcode.all.min.js')
+      .then(function () { return typeof JsBarcode !== 'undefined'; })
+      .catch(function () { return false; });
+  }
+
   function abrirScanner(modo) {
     if (escaneando) return;
     calentarCamara();
@@ -2297,7 +2322,11 @@
     if (typeof Html5Qrcode === 'undefined') {
       escaneando = false;
       ocultarScannerUI();
-      avisar('No cargó el lector, revisá la conexión', 3000);
+      avisar('Cargando el lector…', 1500);
+      asegurarLector().then(function (ok) {
+        if (ok) abrirScanner(modo);
+        else avisar('No cargó el lector, revisá la conexión', 3000);
+      });
       return;
     }
     // reusar la instancia: crear el lector cada vez cuesta medio segundo
@@ -2634,14 +2663,15 @@
     alElegirLugar = null;
   }
   function elegirLugar(id) {
+    var cb = alElegirLugar;
+    alElegirLugar = null;
     var l = lugarDe(id);
     compraLugar = { id: l.id, nombre: l.nombre, emoji: l.emoji };
     guardarLugar();
     cerrarLugar();
     pintarLugarBarra();
     refrescar();
-    var cb = alElegirLugar;
-    if (cb) setTimeout(cb, 60);
+    if (cb) setTimeout(cb, 80);
   }
 
   // ---------- elegir para qué se escanea ----------
@@ -2664,7 +2694,10 @@
 
   // ---------- pantalla escanear ----------
   function pintarBarcode() {
-    if (typeof JsBarcode === 'undefined') return;
+    if (typeof JsBarcode === 'undefined') {
+      asegurarBarcode().then(function (ok) { if (ok) pintarBarcode(); });
+      return;
+    }
     var svgs = document.querySelectorAll('svg[data-bc]');
     for (var i = 0; i < svgs.length; i++) {
       var svg = svgs[i];

@@ -1,27 +1,16 @@
 /* Service worker de Precios del chino
    Estrategia: primero la red para el HTML (para tomar cambios),
    y cache como respaldo cuando no hay señal. */
-const VERSION = 'chino-2026-12-29-v44-compra-por-negocio';
+const VERSION = 'chino-2026-12-29-v45-mas-liviano';
 const CACHE = VERSION;
 
+// v45: solo lo indispensable para abrir. Las fotos de cortes y los iconos
+// grandes se guardan a medida que se usan (asi el primer arranque pesa mucho menos).
 const ARCHIVOS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-512-maskable.png',
-  './splash.jpg',
-  './carnes/001.jpg',
-  './carnes/002.jpg',
-  './carnes/003.jpg',
-  './carnes/004.jpg',
-  './carnes/005.jpg',
-  './carnes/006.jpg',
-  './carnes/007.jpg',
-  './carnes/008.jpg',
-  './carnes/009.jpg',
-  './carnes/010.jpg'
+  './icon-192.png'
 ];
 
 self.addEventListener('install', (evento) => {
