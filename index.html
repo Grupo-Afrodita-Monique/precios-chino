@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-28-v43-horarios-siempre-editables">
+<meta name="app-version" content="chino-2026-12-29-v44-compra-por-negocio">
 <script>
 (function () {
   try {
@@ -497,6 +497,20 @@
     background: rgba(52,211,153,.16); color: #b8f5d8; border: 1px solid rgba(52,211,153,.3);
   }
   .cb-flash { animation: cbFlash .55s ease; }
+  /* v44: donde estoy comprando */
+  .cb-lugar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 9px; }
+  .cb-lugar .lg { font-size: .78rem; font-weight: 850; color: #b8f5d8; }
+  .cb-lugar .lg b { color: #eaf0fa; }
+  .cb-lugar button { flex: none; padding: 7px 12px; border-radius: 11px; font-size: .72rem; font-weight: 800; background: rgba(148,163,184,.14); color: #e9eef8; border: 1px solid var(--line); }
+  .cart-grupo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 6px; padding: 8px 10px; border-radius: 12px; background: rgba(46,224,143,.09); border: 1px solid rgba(46,224,143,.22); }
+  .cart-grupo .g-nom { font-size: .8rem; font-weight: 850; color: #d6fbe8; }
+  .cart-grupo .g-sub { font-size: .72rem; font-weight: 800; color: #9fe8c6; white-space: nowrap; }
+  .cart-grupo:first-child { margin-top: 0; }
+  .lg-fila { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 13px 14px; border-radius: 15px; margin-bottom: 8px; background: rgba(148,163,184,.08); border: 1px solid var(--line); color: #e9eef8; }
+  .lg-fila .ic { font-size: 1.2rem; flex: none; }
+  .lg-fila .nm { flex: 1; font-size: .9rem; font-weight: 800; }
+  .lg-fila.act { background: linear-gradient(160deg, rgba(52,211,153,.22), rgba(16,185,129,.08)); border-color: rgba(52,211,153,.4); }
+  .lg-fila .ok { font-size: .7rem; font-weight: 850; color: #6ee7b7; }
   @keyframes cbFlash { from { background: rgba(52,211,153,.3); } to { background: transparent; } }
 
   /* ---------- historial de compras pagadas ---------- */
@@ -914,6 +928,18 @@
   </div>
 </div>
 
+<!-- ============ ELEGIR NEGOCIO (modo compra) ============ -->
+<div class="nb-modal" id="lugar-modal">
+  <div class="nb-sheet">
+    <h3>¿Dónde estás comprando?</h3>
+    <div class="sub">Cada producto se guarda en el negocio que elijas, y la compra queda desglosada por lugar.</div>
+    <div id="lugar-lista" style="margin-top:12px"></div>
+    <div class="nb-acciones">
+      <button class="btn btn-sec" id="lugar-cancelar">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ CANTIDAD (modo compra) ============ -->
 <div id="cant-modal">
   <div class="cant-box">
@@ -983,6 +1009,10 @@
       <div class="cb-total" id="caja-total">$0</div>
     </div>
     <div class="sug" id="sug-caja"></div>
+    <div class="cb-lugar">
+      <span class="lg" id="cb-lugar-txt">Comprando en <b>Chino</b></span>
+      <button id="cb-lugar-btn">Cambiar</button>
+    </div>
     <div class="cb-cod">
       <input type="text" id="caja-cod" inputmode="numeric" autocomplete="off" placeholder="Código a mano (ej. 001)">
       <button id="caja-cod-btn">Sumar</button>
@@ -998,7 +1028,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-28-v43-horarios-siempre-editables';
+  var VERSION = 'chino-2026-12-29-v44-compra-por-negocio';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1128,15 +1158,80 @@
     try { crudo = localStorage.getItem(CLAVE_SUMA); } catch (e) {}
     try { suma = JSON.parse(crudo || '[]') || []; } catch (e) { suma = []; }
     if (!Array.isArray(suma)) suma = [];
-    // limpio lo que ya no existe o no tiene precio
+    // limpio lo que ya no existe; el precio se mira al mostrar (puede ser de un negocio)
     suma = suma.filter(function (i) {
       var p = porCodigo(i.codigo);
-      return p && precioValido(p.precios.chino) && i.cant > 0;
+      return p && i.cant > 0;
     });
+    suma.forEach(function (i) { if (!i.lugar) i.lugar = 'chino'; });
   }
   function guardarSuma() {
     try { localStorage.setItem(CLAVE_SUMA, JSON.stringify(suma)); } catch (e) {}
   }
+  // ---------- v44: en que negocio estoy comprando ----------
+  var CLAVE_LUGAR = 'precios_chino_lugar';
+  var compraLugar = { id: 'chino', nombre: 'Chino', emoji: '🏪' };
+
+  function cargarLugar() {
+    var crudo = null;
+    try { crudo = localStorage.getItem(CLAVE_LUGAR); } catch (e) {}
+    if (!crudo) return;
+    try {
+      var l = JSON.parse(crudo);
+      if (l && l.id) compraLugar = { id: String(l.id), nombre: l.nombre || 'Negocio', emoji: l.emoji || '🏪' };
+    } catch (e) {}
+  }
+  function guardarLugar() {
+    try { localStorage.setItem(CLAVE_LUGAR, JSON.stringify(compraLugar)); } catch (e) {}
+  }
+  function lugaresDisponibles() {
+    var base = [
+      { id: 'chino', nombre: 'Chino', emoji: '🏪' },
+      { id: 'mily', nombre: 'Mily', emoji: '🛍️' },
+      { id: 'chela', nombre: 'Chela', emoji: '🧺' }
+    ];
+    try {
+      var nb = (window.__negocios && window.__negocios.tiendas) ? window.__negocios.tiendas() : [];
+      nb.forEach(function (t) {
+        base.push({ id: String(t.id), nombre: t.nombre || 'Negocio', emoji: t.emoji || '🏪' });
+      });
+    } catch (e) {}
+    return base;
+  }
+  function lugarDe(id) {
+    var l = lugaresDisponibles().filter(function (x) { return String(x.id) === String(id); });
+    return l.length ? l[0] : { id: 'chino', nombre: 'Chino', emoji: '🏪' };
+  }
+  function esLugarFijo(id) { return id === 'chino' || id === 'mily' || id === 'chela'; }
+  // precio del producto en el negocio donde estoy comprando (null si no lo tengo)
+  function precioEnLugar(p, lugarId) {
+    if (!p) return null;
+    var lid = lugarId || compraLugar.id;
+    if (esLugarFijo(lid)) {
+      var v = p.precios ? p.precios[lid] : null;
+      return precioValido(v) ? Number(v) : null;
+    }
+    try {
+      if (window.__negocios && window.__negocios.precioDe) return window.__negocios.precioDe(p.codigo, lid);
+    } catch (e) {}
+    return null;
+  }
+  function guardarPrecioEnLugar(p, lugarId, precio) {
+    var lid = lugarId || compraLugar.id;
+    if (esLugarFijo(lid)) {
+      if (!p.precios) p.precios = { chino: null, mily: null, chela: null };
+      p.precios[lid] = precio;
+      p.updated = new Date().toISOString();
+      guardarTodo();
+      return;
+    }
+    try {
+      if (window.__negocios && window.__negocios.fijarPrecio) {
+        window.__negocios.fijarPrecio(p.codigo, p.nombre || '', precio, lid);
+      }
+    } catch (e) {}
+  }
+
   // v36: las carnes 001 a 010 se venden POR KILO: el precio cargado es por kilo y se pide gramos
   function esPorKilo(codigo) {
     var n = String(codigo == null ? '' : codigo).trim().replace(/^0+/, '');
@@ -1155,44 +1250,72 @@
   function precioPorGramos(precio, gramos) {
     return (Number(precio) || 0) * (Number(gramos) || 0) / 1000;
   }
-  function cambiarGramos(codigo, delta) {
-    var it = itemSuma(codigo);
+  function cambiarGramos(codigo, delta, lugarId) {
+    var it = itemSuma(codigo, lugarId);
     if (!it) return;
     it.cant = Math.max(0, (parseInt(it.cant, 10) || 0) + delta);
-    if (it.cant === 0) { suma = suma.filter(function (x) { return String(x.codigo) !== String(codigo); }); }
+    if (it.cant === 0) {
+      suma = suma.filter(function (x) {
+        return !(String(x.codigo) === String(codigo) && String(x.lugar || 'chino') === String(it.lugar || 'chino'));
+      });
+    }
     guardarSuma(); refrescar();
   }
 
-  function itemSuma(codigo) {
-    for (var i = 0; i < suma.length; i++) if (String(suma[i].codigo) === String(codigo)) return suma[i];
+  function itemSuma(codigo, lugarId) {
+    var lid = lugarId || compraLugar.id;
+    for (var i = 0; i < suma.length; i++) {
+      var it = suma[i];
+      if (String(it.codigo) === String(codigo) && String(it.lugar || 'chino') === String(lid)) return it;
+    }
     return null;
   }
   function totalSuma() {
     return suma.reduce(function (acc, i) {
       var p = porCodigo(i.codigo);
-      var v = p ? p.precios.chino : null;
+      var v = precioEnLugar(p, i.lugar || 'chino');
       if (!precioValido(v)) return acc;
       // v36: si es carne por kilo, i.cant son gramos
       return acc + (esPorKilo(i.codigo) ? precioPorGramos(v, i.cant) : v * i.cant);
     }, 0);
   }
+  function totalEnLugar(lugarId) {
+    return suma.reduce(function (acc, i) {
+      if (String(i.lugar || 'chino') !== String(lugarId)) return acc;
+      var p = porCodigo(i.codigo);
+      var v = precioEnLugar(p, lugarId);
+      if (!precioValido(v)) return acc;
+      return acc + (esPorKilo(i.codigo) ? precioPorGramos(v, i.cant) : v * i.cant);
+    }, 0);
+  }
+  function lugaresEnCompra() {
+    var ids = [], mapa = {};
+    suma.forEach(function (i) {
+      var lid = String(i.lugar || 'chino');
+      if (mapa[lid]) return;
+      mapa[lid] = true;
+      ids.push(lid);
+    });
+    return ids.map(function (id) { return lugarDe(id); });
+  }
   function cantidadSuma() {
     return suma.reduce(function (acc, i) { return acc + (esPorKilo(i.codigo) ? 1 : i.cant); }, 0);
   }
   function sumarProducto(p) {
-    if (!precioValido(p.precios.chino)) return false;
-    var it = itemSuma(p.codigo);
+    if (!precioValido(precioEnLugar(p, compraLugar.id))) return false;
+    var it = itemSuma(p.codigo, compraLugar.id);
     var _porKilo = esPorKilo(p.codigo);
-    if (it) { it.cant += _porKilo ? 100 : 1; } else { suma.push({ codigo: String(p.codigo), cant: _porKilo ? 500 : 1 }); }
+    if (it) { it.cant += _porKilo ? 100 : 1; }
+    else { suma.push({ codigo: String(p.codigo), cant: _porKilo ? 500 : 1, lugar: compraLugar.id }); }
     guardarSuma();
     refrescar();
     return true;
   }
-  function quitarUno(codigo) {
-    var it = itemSuma(codigo);
+  function quitarUno(codigo, lugarId) {
+    var it = itemSuma(codigo, lugarId);
     if (!it) return;
     it.cant--;
-    if (it.cant <= 0) suma = suma.filter(function (x) { return x.codigo !== it.codigo; });
+    if (it.cant <= 0) suma = suma.filter(function (x) { return !(x.codigo === it.codigo && String(x.lugar || 'chino') === String(it.lugar || 'chino')); });
     guardarSuma();
     refrescar();
   }
@@ -1350,21 +1473,32 @@
     if (!confirm(pregunta)) return;
 
     var items = [];
+    var _lsCierre = lugaresEnCompra();
+    var _porLugar = {};
+    _lsCierre.forEach(function (lg) {
+      _porLugar[lg.id] = { id: lg.id, nombre: lg.nombre, emoji: lg.emoji, total: 0 };
+    });
     suma.forEach(function (i) {
       var p = porCodigo(i.codigo);
       if (!p) return;
+      var lid = String(i.lugar || 'chino');
+      var lg = lugarDe(lid);
+      var v = precioEnLugar(p, lid);
+      var sub = precioValido(v) ? (esPorKilo(i.codigo) ? precioPorGramos(v, i.cant) : v * i.cant) : 0;
       items.push({
         codigo: String(i.codigo),
         nombre: p.nombre || '',
         presentacion: p.presentacion || '',
-        precio: precioValido(p.precios.chino) ? p.precios.chino : 0,
+        precio: precioValido(v) ? v : 0,
         porKilo: esPorKilo(i.codigo),
         cant: i.cant,
-        subtotal: precioValido(p.precios.chino)
-          ? (esPorKilo(i.codigo) ? precioPorGramos(p.precios.chino, i.cant) : p.precios.chino * i.cant)
-          : 0
+        lugar: lid,
+        lugarNombre: lg.nombre,
+        subtotal: sub
       });
+      if (_porLugar[lid]) _porLugar[lid].total += sub;
     });
+    var lugaresCompra = _lsCierre.map(function (lg) { return _porLugar[lg.id]; });
     if (!items.length) { avisar('No hay nada para cobrar todavía'); return; }
 
     historial.unshift({
@@ -1373,6 +1507,7 @@
       estado: esPagado ? 'pagado' : 'en_curso',
       total: total,
       cant: cant,
+      lugares: lugaresCompra,
       items: items
     });
     guardarHistorial();
@@ -1574,22 +1709,41 @@
         '</div>' +
         '<div class="hist-det' + (abierto ? '' : ' oculto') + '">' +
           (function () {
-            var gen = [], car = [];
+            var lgs = [];
+            var mapa = {};
             c.items.forEach(function (it) {
-              var pk = (it.porKilo === true) || esPorKilo(it.codigo);
-              var imp = pk ? precioPorGramos(it.precio, it.cant) : (Number(it.subtotal) || 0);
-              var linea = '<div class="hist-linea">' +
-                '<span class="c">' + (pk ? textoGramos(it.cant) : it.cant + '×') + '</span>' +
-                '<span class="n">' + escapar(it.nombre || '(sin nombre)') +
-                  (it.presentacion ? ' <span class="hist-pres">· ' + escapar(it.presentacion) + '</span>' : '') +
-                '</span>' +
-                '<span class="i">' + plata(imp) + '</span>' +
-              '</div>';
-              if (pk) car.push(linea); else gen.push(linea);
+              var lid = String(it.lugar || 'chino');
+              if (!mapa[lid]) { mapa[lid] = { id: lid, nombre: it.lugarNombre || lugarDe(lid).nombre, emoji: lugarDe(lid).emoji, items: [] }; lgs.push(mapa[lid]); }
+              mapa[lid].items.push(it);
             });
-            var out = gen.join('');
-            if (car.length && gen.length) out += '<div class="tk-sep">****************</div>';
-            return out + car.join('');
+            var varios = lgs.length > 1;
+            return lgs.map(function (lg) {
+              var gen = [], car = [];
+              lg.items.forEach(function (it) {
+                var pk = (it.porKilo === true) || esPorKilo(it.codigo);
+                var imp = pk ? precioPorGramos(it.precio, it.cant) : (Number(it.subtotal) || 0);
+                var linea = '<div class="hist-linea">' +
+                  '<span class="c">' + (pk ? textoGramos(it.cant) : it.cant + '×') + '</span>' +
+                  '<span class="n">' + escapar(it.nombre || '(sin nombre)') +
+                    (it.presentacion ? ' <span class="hist-pres">· ' + escapar(it.presentacion) + '</span>' : '') +
+                  '</span>' +
+                  '<span class="i">' + plata(imp) + '</span>' +
+                '</div>';
+                if (pk) car.push(linea); else gen.push(linea);
+              });
+              var cuerpo = gen.join('');
+              if (car.length) {
+                if (gen.length) cuerpo += '<div class="tk-sep">****************</div>';
+                cuerpo += car.join('');
+              }
+              if (!varios) return cuerpo;
+              var tot = lg.items.reduce(function (a, it) {
+                var pk = (it.porKilo === true) || esPorKilo(it.codigo);
+                return a + (pk ? precioPorGramos(it.precio, it.cant) : (Number(it.subtotal) || 0));
+              }, 0);
+              return '<div class="cart-grupo"><span class="g-nom">' + escapar((lg.emoji || '🏪') + ' ' + lg.nombre) + '</span>' +
+                '<span class="g-sub">' + plata(tot) + '</span></div>' + cuerpo;
+            }).join('');
           })() +
           '<div class="hist-acciones">' +
             (pagada ? '' : '<button class="btn-link" data-retomar="' + escapar(c.id) + '">↩️ Retomar</button>') +
@@ -1638,6 +1792,9 @@
     pintarDock();
     pintarCarrito();
     pintarTicket();
+    // v44: la barra de la caja muestra siempre el total al dia
+    var _cbT = document.getElementById('caja-total');
+    if (_cbT) { var _t = totalSuma(); _cbT.textContent = _t ? plata(_t) : '$0'; }
   }
 
   function pintarDock() {
@@ -1679,10 +1836,23 @@
     }
     var card = document.createElement('div');
     card.className = 'card';
-    card.innerHTML = '<div class="card-tit">Productos</div>';
+    var _ls = lugaresEnCompra();
+    card.innerHTML = '<div class="card-tit">Productos' + (_ls.length > 1 ? ' · ' + _ls.length + ' negocios' : '') + '</div>';
+    var _ultimoLugar = null;
     suma.forEach(function (i) {
       var p = porCodigo(i.codigo);
       if (!p) return;
+      var _lid = String(i.lugar || 'chino');
+      if (_lid !== _ultimoLugar) {
+        _ultimoLugar = _lid;
+        var _l = lugarDe(_lid);
+        var _cantL = suma.filter(function (x) { return String(x.lugar || 'chino') === _lid; }).length;
+        var cab = document.createElement('div');
+        cab.className = 'cart-grupo';
+        cab.innerHTML = '<span class="g-nom">' + escapar((_l.emoji || '🏪') + ' ' + _l.nombre) + '</span>' +
+          '<span class="g-sub">' + (_cantL === 1 ? '1 producto' : _cantL + ' productos') + ' · ' + plata(totalEnLugar(_lid)) + '</span>';
+        card.appendChild(cab);
+      }
       var fila = document.createElement('div');
       fila.className = 'cart-row';
 
@@ -1693,10 +1863,11 @@
       var main = document.createElement('div');
       main.className = 'cart-main';
       var _pkFila = esPorKilo(i.codigo);
+      var _vFila = precioEnLugar(p, _lid);
       main.innerHTML = '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
                        '<div class="meta">' + (_pkFila
-                         ? plata(p.precios.chino) + ' por kilo · ' + textoGramos(i.cant) + ' = ' + plata(precioPorGramos(p.precios.chino, i.cant))
-                         : escapar(p.presentacion || 'sin presentación') + ' · ' + plata(p.precios.chino) + ' c/u') + '</div>';
+                         ? (precioValido(_vFila) ? plata(_vFila) + ' por kilo · ' + textoGramos(i.cant) + ' = ' + plata(precioPorGramos(_vFila, i.cant)) : 'sin precio en ' + escapar(lugarDe(_lid).nombre))
+                         : escapar(p.presentacion || 'sin presentación') + ' · ' + (precioValido(_vFila) ? plata(_vFila) + ' c/u' : 'sin precio en ' + escapar(lugarDe(_lid).nombre))) + '</div>';
 
       var der = document.createElement('div');
       der.className = 'cart-right';
@@ -1705,18 +1876,24 @@
       stepper.className = 'stepper';
       var menos = document.createElement('button');
       menos.className = 'st-btn'; menos.textContent = '−'; menos.setAttribute('aria-label', 'Quitar uno');
-      menos.onclick = function () { _pkFila ? cambiarGramos(i.codigo, -100) : quitarUno(i.codigo); };
+      menos.onclick = function () { _pkFila ? cambiarGramos(i.codigo, -100, _lid) : quitarUno(i.codigo, _lid); };
       var cantEl = document.createElement('span');
       cantEl.className = 'st-cant'; cantEl.textContent = _pkFila ? textoGramos(i.cant) : i.cant;
       if (_pkFila) cantEl.style.fontSize = '.8rem';
       var mas = document.createElement('button');
       mas.className = 'st-btn'; mas.textContent = '+'; mas.setAttribute('aria-label', _pkFila ? 'Agregar 100 gramos' : 'Agregar uno');
-      mas.onclick = function () { _pkFila ? cambiarGramos(i.codigo, 100) : sumarProducto(p); };
+      mas.onclick = function () {
+        if (_pkFila) { cambiarGramos(i.codigo, 100, _lid); return; }
+        var it = itemSuma(i.codigo, _lid);
+        if (it) { it.cant++; guardarSuma(); refrescar(); }
+      };
       stepper.appendChild(menos); stepper.appendChild(cantEl); stepper.appendChild(mas);
 
       var sub = document.createElement('div');
       sub.className = 'cart-sub';
-      sub.textContent = plata(_pkFila ? precioPorGramos(p.precios.chino, i.cant) : p.precios.chino * i.cant);
+      sub.textContent = precioValido(_vFila)
+        ? plata(_pkFila ? precioPorGramos(_vFila, i.cant) : _vFila * i.cant)
+        : '—';
 
       der.appendChild(stepper); der.appendChild(sub);
       fila.appendChild(qty); fila.appendChild(main); fila.appendChild(der);
@@ -1747,23 +1924,36 @@
       cont.innerHTML = '<div class="vacio">Todavía no sumaste nada.<br>Escaneá un producto y aparece acá.</div>';
       return;
     }
-    var generales = [], carnes = [];
-    suma.forEach(function (i) {
-      var p = porCodigo(i.codigo);
-      if (!p) return;
-      var pk = esPorKilo(i.codigo);
-      var fila = '<div class="tk-linea">' +
-        '<span class="tk-cant">' + (pk ? textoGramos(i.cant) : i.cant + '×') + '</span>' +
-        '<span class="tk-nom">' + escapar(p.nombre || '(sin nombre)') + '</span>' +
-        '<span class="tk-imp">' + plata(pk ? precioPorGramos(p.precios.chino, i.cant) : p.precios.chino * i.cant) + '</span>' +
-      '</div>';
-      if (pk) carnes.push(fila); else generales.push(fila);
+    var _lgs = lugaresEnCompra();
+    var htmlTicket = '';
+    _lgs.forEach(function (lg) {
+      var generales = [], carnes = [];
+      suma.forEach(function (i) {
+        if (String(i.lugar || 'chino') !== String(lg.id)) return;
+        var p = porCodigo(i.codigo);
+        if (!p) return;
+        var pk = esPorKilo(i.codigo);
+        var v = precioEnLugar(p, lg.id);
+        var imp = precioValido(v) ? (pk ? precioPorGramos(v, i.cant) : v * i.cant) : 0;
+        var fila = '<div class="tk-linea">' +
+          '<span class="tk-cant">' + (pk ? textoGramos(i.cant) : i.cant + '×') + '</span>' +
+          '<span class="tk-nom">' + escapar(p.nombre || '(sin nombre)') + '</span>' +
+          '<span class="tk-imp">' + plata(imp) + '</span>' +
+        '</div>';
+        if (pk) carnes.push(fila); else generales.push(fila);
+      });
+      if (_lgs.length > 1) {
+        htmlTicket += '<div class="tk-linea" style="margin-top:6px"><span class="tk-cant"></span>' +
+          '<span class="tk-nom" style="font-weight:850;color:#6ee7b7">' + escapar((lg.emoji || '🏪') + ' ' + lg.nombre) + '</span>' +
+          '<span class="tk-imp" style="color:#6ee7b7">' + plata(totalEnLugar(lg.id)) + '</span></div>';
+      }
+      var bloque = generales.join('');
+      if (carnes.length) {
+        if (generales.length) bloque += '<div class="tk-sep">****************</div>';
+        bloque += carnes.join('');
+      }
+      htmlTicket += bloque;
     });
-    var htmlTicket = generales.join('');
-    if (carnes.length) {
-      if (generales.length) htmlTicket += '<div class="tk-sep">****************</div>';
-      htmlTicket += carnes.join('');
-    }
     cont.innerHTML = htmlTicket;
   }
 
@@ -2174,7 +2364,12 @@
     if (cantCodigo) return;   // ya hay un panel de cantidad abierto
     var p = porCodigo(codigo);
     if (!p) { pintarCaja(null, codigo); avisar('Código sin cargar', 1400); abrirNuevo(codigo, null, !!manual); return; }
-    if (!precioValido(p.precios.chino)) { pintarCaja(p, codigo, 'sin precio'); avisar('Sin precio cargado', 1400); abrirNuevo(codigo, p, !!manual); return; }
+    if (!precioValido(precioEnLugar(p, compraLugar.id))) {
+      pintarCaja(p, codigo, 'sin precio');
+      avisar('Sin precio en ' + compraLugar.nombre, 1600);
+      abrirNuevo(codigo, p, !!manual);
+      return;
+    }
     vibrar();
     pintarCaja(p);
     abrirCantidad(p);         // un escaneo = una pregunta de cantidad
@@ -2193,8 +2388,9 @@
       else { _foto.innerHTML = ''; _foto.style.display = 'none'; }
     }
     var _pk = esPorKilo(cantCodigo);
-    var precioKg = Number(p.precios.chino) || 0;
-    document.getElementById('cant-precio').textContent = plata(p.precios.chino) + (_pk ? ' por kilo' : (p.presentacion ? ' · ' + p.presentacion : ''));
+    var _vAca = precioEnLugar(p, compraLugar.id);
+    var precioKg = Number(_vAca) || 0;
+    document.getElementById('cant-precio').textContent = plata(_vAca) + (_pk ? ' por kilo' : (p.presentacion ? ' · ' + p.presentacion : '')) + ' · ' + compraLugar.emoji + ' ' + compraLugar.nombre;
     document.getElementById('cant-sub').textContent = _pk
       ? (enCarrito ? 'Ya tenés ' + textoGramos(enCarrito.cant) + '. Poné el peso o el costo y se calcula el otro.' : 'Poné el peso o el costo y se calcula el otro.')
       : (enCarrito
@@ -2251,12 +2447,17 @@
     try { if (scanner && scanner.resume) scanner.resume(); } catch (e) {}
   }
   function fijarCantidad(p, n) {
-    var it = itemSuma(p.codigo);
+    var it = itemSuma(p.codigo, compraLugar.id);
     if (n <= 0) {
-      if (it) { suma = suma.filter(function (x) { return x.codigo !== p.codigo; }); guardarSuma(); refrescar(); }
+      if (it) {
+        suma = suma.filter(function (x) {
+          return !(String(x.codigo) === String(p.codigo) && String(x.lugar || 'chino') === String(compraLugar.id));
+        });
+        guardarSuma(); refrescar();
+      }
       return;
     }
-    if (it) { it.cant = n; } else { suma.push({ codigo: String(p.codigo), cant: n }); }
+    if (it) { it.cant = n; } else { suma.push({ codigo: String(p.codigo), cant: n, lugar: compraLugar.id }); }
     guardarSuma();
     refrescar();
   }
@@ -2270,7 +2471,7 @@
     var lp = document.getElementById('nuevo-precio-lbl');
     var campoCant = document.getElementById('nuevo-cant');
     if (lc) lc.textContent = pk ? 'Gramos' : 'Cantidad';
-    if (lp) lp.textContent = pk ? 'Precio Chino (por kilo)' : 'Precio Chino';
+    if (lp) lp.textContent = 'Precio en ' + compraLugar.nombre + (pk ? ' (por kilo)' : '');
     if (pk) {
       campoCant.setAttribute('step', '100');
       if (!(parseInt(campoCant.value, 10) > 1)) campoCant.value = 500;
@@ -2339,15 +2540,15 @@
     if (p) {
       p.nombre = nombre;
       p.presentacion = pres;
-      p.precios.chino = precio;
       p.updated = ahora;
     } else {
       p = { codigo: codigo, nombre: nombre, presentacion: pres,
-            precios: { chino: precio, mily: null, chela: null },
+            precios: { chino: null, mily: null, chela: null },
             foto: '', created: ahora, updated: ahora };
       productos.push(p);
     }
     guardarTodo();
+    guardarPrecioEnLugar(p, compraLugar.id, precio);
     fijarCantidad(p, cant);
     vibrar();
     avisar(esPorKilo(codigo)
@@ -2387,17 +2588,60 @@
       meta.textContent = 'No está cargado · no se suma';
     } else if (p) {
       nom.textContent = p.nombre || '(sin nombre)';
-      meta.textContent = plata(p.precios.chino) + ' · ' + (cant === 1 ? '1 producto' : cant + ' productos') + ' en la compra';
+      var _vLugar = precioEnLugar(p, compraLugar.id);
+      meta.textContent = (precioValido(_vLugar) ? plata(_vLugar) : 'sin precio acá') + ' · ' +
+        (cant === 1 ? '1 producto' : cant + ' productos') + ' en la compra';
     } else {
       nom.textContent = 'Escaneá el primer producto';
       meta.textContent = cant
         ? (cant === 1 ? '1 producto' : cant + ' productos') + ' en la compra'
         : 'Modo compra · se suma solo';
     }
+    pintarLugarBarra();
     var barra = document.getElementById('caja-bar');
     barra.classList.remove('cb-flash');
     void barra.offsetWidth;
     barra.classList.add('cb-flash');
+  }
+
+  // ---------- v44: elegir en qué negocio estoy comprando ----------
+  var alElegirLugar = null;
+  function pintarLugarBarra() {
+    var el = document.getElementById('cb-lugar-txt');
+    if (!el) return;
+    el.innerHTML = 'Comprando en <b>' + escapar((compraLugar.emoji || '🏪') + ' ' + compraLugar.nombre) + '</b>';
+  }
+  function abrirLugar(cb) {
+    alElegirLugar = cb || null;
+    var cont = document.getElementById('lugar-lista');
+    if (!cont) return;
+    cont.innerHTML = lugaresDisponibles().map(function (l) {
+      var act = String(l.id) === String(compraLugar.id);
+      return '<button type="button" class="lg-fila' + (act ? ' act' : '') + '" data-lugar="' + escapar(l.id) + '">' +
+        '<span class="ic">' + escapar(l.emoji || '🏪') + '</span>' +
+        '<span class="nm">' + escapar(l.nombre) + '</span>' +
+        (act ? '<span class="ok">acá</span>' : '') +
+      '</button>';
+    }).join('');
+    Array.prototype.forEach.call(cont.querySelectorAll('[data-lugar]'), function (b) {
+      b.onclick = function () { elegirLugar(b.getAttribute('data-lugar')); };
+    });
+    document.getElementById('lugar-modal').classList.add('show');
+  }
+  function cerrarLugar() {
+    var m = document.getElementById('lugar-modal');
+    if (m) m.classList.remove('show');
+    alElegirLugar = null;
+  }
+  function elegirLugar(id) {
+    var l = lugarDe(id);
+    compraLugar = { id: l.id, nombre: l.nombre, emoji: l.emoji };
+    guardarLugar();
+    cerrarLugar();
+    pintarLugarBarra();
+    refrescar();
+    var cb = alElegirLugar;
+    if (cb) setTimeout(cb, 60);
   }
 
   // ---------- elegir para qué se escanea ----------
@@ -2513,10 +2757,11 @@
       return;
     }
 
-    var tienePrecio = precioValido(p.precios.chino);
+    var _vAca = precioEnLugar(p, compraLugar.id);
+    var tienePrecio = precioValido(_vAca);
     if (sumarAuto !== false && tienePrecio) sumarProducto(p);
 
-    var it = itemSuma(p.codigo);
+    var it = itemSuma(p.codigo, compraLugar.id);
     var linea;
     if (!tienePrecio) {
       linea = '<div class="scan-suma"><span class="pill gris">Sin precio, no se suma</span>' +
@@ -2534,10 +2779,11 @@
         '<div class="scan-head">' + bloqueFoto(p, 'foto-scan') +
           '<div class="scan-info">' +
             '<div class="nombre">' + escapar(p.nombre || '(sin nombre)') + '</div>' +
-            '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · Chino</div>' +
+            '<div class="meta">' + escapar(p.presentacion || 'sin presentación') + ' · ' +
+              escapar((compraLugar.emoji || '🏪') + ' ' + compraLugar.nombre) + '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="precio">' + plata(p.precios.chino) + '</div>' +
+        '<div class="precio">' + (precioValido(_vAca) ? plata(_vAca) : '—') + '</div>' +
         bloqueBarcode(p.codigo) +
         celdasPrecios(p) +
         linea +
@@ -2551,7 +2797,7 @@
       };
     } else if (it) {
       document.getElementById('btn-quitar-uno').onclick = function () {
-        quitarUno(p.codigo);
+        quitarUno(p.codigo, compraLugar.id);
         pintarEscanear(codigo, false);
       };
     } else {
@@ -2816,6 +3062,7 @@
   // ---------- navegación ----------
   // v28: el modulo de negocios (script aparte) necesita estas funciones
   window.ir = ir;
+  window.refrescar = refrescar;
   window.__esPorKilo = esPorKilo;
   window.__fotoDe = function (codigo) { return fotoDe(codigo); };
   window.__productosTodos = function () {
@@ -2854,7 +3101,7 @@
   document.getElementById('btn-home-scan').onclick = pedirModo;
   document.getElementById('modo-compra').onclick = function () {
     cerrarModo();
-    abrirScanner('compra');
+    abrirLugar(function () { abrirScanner('compra'); });
   };
   document.getElementById('modo-precio').onclick = function () {
     cerrarModo();
@@ -2866,6 +3113,12 @@
     if (e.target === this) cerrarModo();
   };
   document.getElementById('btn-caja-ver').onclick = function () { cerrarScanner(true); };
+  var _lgCancelar = document.getElementById('lugar-cancelar');
+  if (_lgCancelar) _lgCancelar.onclick = cerrarLugar;
+  var _lgBtn = document.getElementById('cb-lugar-btn');
+  if (_lgBtn) _lgBtn.onclick = function () { abrirLugar(null); };
+  var _lgModal = document.getElementById('lugar-modal');
+  if (_lgModal) _lgModal.addEventListener('click', function (e) { if (e.target === _lgModal) cerrarLugar(); });
   document.getElementById('btn-caja-cerrar').onclick = function () { cerrarScanner(false); };
   document.getElementById('btn-home-vaciar').onclick = function () {
     if (!suma.length) { avisar('El carrito ya está vacío'); return; }
@@ -3028,7 +3281,9 @@
   }
 
   cargar();
+  cargarLugar();
   asegurarCortes();
+  pintarLugarBarra();
   cargarFotos();
   refrescar();
   pintarHistorial();
@@ -3554,6 +3809,7 @@
         if (d && d.ok && Array.isArray(d.negocios)) {
           negocios = d.negocios;
           guardarLocal();
+          try { if (window.refrescar) window.refrescar(); } catch (e) {}
           if (cb) cb();
         } else if (cb) cb();
       }).catch(function () { if (cb) cb(); });
@@ -4220,6 +4476,51 @@
     abrirFormItem(codigo, '');
   }
 
+  // v44: la compra consulta y guarda el precio del negocio donde estas parado
+  function idDeTienda(id) { return String(id == null ? '' : id).replace(/^nb_/, ''); }
+  function negocioPorId(id) {
+    var nid = idDeTienda(id);
+    for (var i = 0; i < negocios.length; i++) if (String(negocios[i].id) === nid) return negocios[i];
+    return null;
+  }
+  function esPorKiloCod(c) {
+    var n = String(c == null ? '' : c).trim().replace(/^0+/, '');
+    if (!n || !/^\d+$/.test(n)) return false;
+    var k = parseInt(n, 10);
+    return k >= 1 && k <= 10;
+  }
+  function precioDe(codigo, idNegocio) {
+    var n = negocioPorId(idNegocio);
+    if (!n) return null;
+    var items = n.items || [];
+    for (var i = 0; i < items.length; i++) {
+      if (String(items[i].cod) === String(codigo)) {
+        var v = Number(items[i].precio);
+        return (isFinite(v) && v > 0) ? v : null;
+      }
+    }
+    return null;
+  }
+  function fijarPrecio(codigo, nombre, precio, idNegocio) {
+    var n = negocioPorId(idNegocio);
+    if (!n) return false;
+    var items = n.items || [];
+    var prev = null;
+    for (var i = 0; i < items.length; i++) if (String(items[i].cod) === String(codigo)) prev = items[i];
+    if (prev) {
+      prev.nombre = nombre || prev.nombre;
+      prev.precio = precio;
+      prev.porKilo = esPorKiloCod(codigo);
+      prev.fecha = new Date().toISOString();
+    } else {
+      items.push({ cod: String(codigo), nombre: nombre || '', precio: precio, porKilo: esPorKiloCod(codigo), fecha: new Date().toISOString() });
+    }
+    n.items = items;
+    guardarLocal();
+    subirNube(n);
+    return true;
+  }
+
   // ---------- comparar ----------
   var ordenCmp = 'precio';
 
@@ -4523,6 +4824,8 @@
     pintarLista: pintarLista,
     pintarDetalle: pintarDetalle,
     recibirCodigo: recibirCodigo,
+    precioDe: precioDe,
+    fijarPrecio: fijarPrecio,
     recibirCodigoRelevar: recibirCodigoRelevar,
     terminarSesion: terminarSesion,
     pintarComparar: pintarComparar,
