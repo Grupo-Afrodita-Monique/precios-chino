@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Precios">
-<meta name="app-version" content="chino-2026-12-29-v45-mas-liviano">
+<meta name="app-version" content="chino-2026-12-31-v46-verduras">
 <script>
 (function () {
   try {
@@ -824,6 +824,7 @@
   <div class="fila" style="margin-top:10px">
     <button class="btn-link" id="btn-seguir">📷 Seguir escaneando</button>
     <button class="btn-link" id="btn-cargar-mano">➕ Cargar producto</button>
+    <button class="btn-link" id="btn-cargar-verdura" style="background:#e8f5e9;border-color:#a5d6a7;color:#1b5e20">🥬 Verduras (012–020)</button>
   </div>
   <div class="fila" style="margin-top:10px">
     <button class="btn-link" id="btn-vaciar">🧹 Vaciar carrito</button>
@@ -1026,7 +1027,7 @@
 (function () {
   'use strict';
 
-  var VERSION = 'chino-2026-12-29-v45-mas-liviano';
+  var VERSION = 'chino-2026-12-31-v46-verduras';
   var CLAVE = 'precios_chino_v2';
   var CLAVE_VIEJA = 'precios_chino_v1';
   var CLAVE_SUMA = 'precios_chino_suma';
@@ -1235,7 +1236,8 @@
     var n = String(codigo == null ? '' : codigo).trim().replace(/^0+/, '');
     if (!n || !/^\d+$/.test(n)) return false;
     var k = parseInt(n, 10);
-    return k >= 1 && k <= 10;
+    // 001 a 010 carnes y 012 a 020 papas y verduras: precio por kilo
+    return (k >= 1 && k <= 10) || (k >= 12 && k <= 20);
   }
   function textoGramos(g) {
     g = Math.round(Number(g) || 0);
@@ -2044,6 +2046,33 @@
     '009': { nombre: 'Falda parrillera', foto: 'carnes/009.jpg' },
     '010': { nombre: 'Picada', foto: 'carnes/010.jpg' }
   };
+  // v45: papas y verduras 012 a 020, tambien POR KILO y con carga manual
+  var VERDURAS = {
+    '012': { nombre: 'Papa' },
+    '013': { nombre: 'Cebolla' },
+    '014': { nombre: 'Tomate' },
+    '015': { nombre: 'Zanahoria' },
+    '016': { nombre: 'Lechuga' },
+    '017': { nombre: 'Zapallo' },
+    '018': { nombre: 'Morrón' },
+    '019': { nombre: 'Batata' },
+    '020': { nombre: 'Ajo' }
+  };
+  function verduraDe(codigo) {
+    var n = String(codigo == null ? '' : codigo).trim().replace(/^0+/, '');
+    if (!n || !/^\d+$/.test(n)) return null;
+    var k = parseInt(n, 10);
+    if (!(k >= 12 && k <= 20)) return null;
+    return VERDURAS[('00' + k).slice(-3)] || null;
+  }
+  function esVerdura(codigo) { return !!verduraDe(codigo); }
+  function proximoVerdura() {
+    for (var k = 12; k <= 20; k++) {
+      var c = ('00' + k).slice(-3);
+      if (!porCodigo(c)) return c;
+    }
+    return '012';
+  }
   function corteDe(codigo) {
     var n = String(codigo == null ? '' : codigo).trim().replace(/^0+/, '');
     if (!n || !/^\d+$/.test(n)) return null;
@@ -2054,6 +2083,13 @@
   function fotoDe(codigo) {
     var c = corteDe(codigo);
     if (c) return c.foto;          // las carnes siempre muestran la foto del corte
+    var v = verduraDe(codigo);
+    if (v) {
+      var fv = fotos[String(codigo)];
+      if (fv) return fv;           // si le cargaste foto a la verdura, manda esa
+      var cod3 = ('00' + parseInt(String(codigo).replace(/^0+/, ''), 10)).slice(-3);
+      return 'verduras/' + cod3 + '.jpg';
+    }
     return fotos[String(codigo)] || '';
   }
   function olvidarFoto(codigo) { delete fotos[String(codigo)]; guardarFotos(); }
@@ -3166,6 +3202,15 @@
   };
   document.getElementById('btn-scan-editar').onclick = function () { abrirScanner('editar'); };
   document.getElementById('btn-cargar-mano').onclick = function () { abrirNuevo('', null, true); };
+  // v45: alta manual de papas y verduras (codigos 012 a 020), con nombre precargado
+  document.getElementById('btn-cargar-verdura').onclick = function () {
+    var cod = proximoVerdura();
+    abrirNuevo(cod, null, true);
+    var v = verduraDe(cod);
+    var campoN = document.getElementById('nuevo-nombre');
+    if (v && campoN && !campoN.value.trim()) campoN.value = v.nombre;
+    try { document.getElementById('nuevo-precio').focus(); } catch (e) {}
+  };
   document.getElementById('nuevo-cod').addEventListener('change', function (e) {
     var c = String(e.target.value || '').trim();
     if (c.length >= 6) autocompletarNuevo(c);
@@ -4520,7 +4565,7 @@
     var n = String(c == null ? '' : c).trim().replace(/^0+/, '');
     if (!n || !/^\d+$/.test(n)) return false;
     var k = parseInt(n, 10);
-    return k >= 1 && k <= 10;
+    return (k >= 1 && k <= 10) || (k >= 12 && k <= 20);
   }
   function precioDe(codigo, idNegocio) {
     var n = negocioPorId(idNegocio);
